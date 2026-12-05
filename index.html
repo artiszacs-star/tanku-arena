@@ -736,7 +736,7 @@ const MAPS=[{g:forestG,o:obsF,t:treesF,f:fencesF,hy:haysF,fog:FOG,sky:skyTex,hs:
   {g:polandG,o:obsP,t:treesP,f:fencesP,hy:haysP,build:buildPoland,fog:0xb9c3bd,sky:skyTexP,hs:0xe8f0f8,hg:0x4c5a30,hi:.45,sc:0xfff2dc,si:1.3,mini:'#4a5a32'},
   {g:russiaG,o:obsR,t:treesR,f:fencesR,hy:haysR,build:buildRussia,fog:0xa3a392,sky:skyTexR,hs:0xd8dad4,hg:0x4e4a34,hi:.5,sc:0xffe6c8,si:1.05,mini:'#4f5236'}];
 function selectMap(id){const mp=MAPS[id];if(mp.build&&!mp.built){mp.build();mp.built=true}mapId=id;HF=HMAPS[id]||null;bumps=BUMPS[id];MAPS.forEach((q,i)=>q.g.visible=i===id);
-  if(typeof prewarm==='function')setTimeout(prewarm,60);obs=mp.o;trees=mp.t;fences=mp.f;hays=mp.hy;root=mp.g;covers=null;scene.fog.color.setHex(mp.fog);scene.background.setHex(mp.fog);sky.material.map=mp.sky;sky.material.needsUpdate=true;
+  if(typeof prewarm==='function')setTimeout(prewarm,60);if(typeof warmView==='function')setTimeout(warmView,200);obs=mp.o;trees=mp.t;fences=mp.f;hays=mp.hy;root=mp.g;covers=null;scene.fog.color.setHex(mp.fog);scene.background.setHex(mp.fog);sky.material.map=mp.sky;sky.material.needsUpdate=true;
   hemi.color.setHex(mp.hs);hemi.groundColor.setHex(mp.hg);hemi.intensity=mp.hi;sun.color.setHex(mp.sc);sun.intensity=mp.si}
 const inWater=t=>mapId===2&&Math.abs(t.z-rzPL(t.x))<7;
 /* ---------- tanks ---------- */
@@ -1388,7 +1388,15 @@ function toggleOrders(){if(ordersOpen){closeOrders();return}const a=allies[0];if
 function giveOrder(o){const a=allies[0];closeOrders();if(!a||!a.alive)return;allyOrder=o;a.tgtT=0;toast(_t(o==='attack'?'Stefan: Dodos uzbrukumā!':'Stefan: Braucu atpakaļ pie tevis!'));if(typeof sChime==='function')sReload(false)}
 for(const d of document.querySelectorAll('.ord'))d.addEventListener('click',()=>giveOrder(d.dataset.o));
 function prewarm(){try{const v=parts.slice(0,2);v.forEach(p=>{p.m.visible=true;p.m.position.set(0,-50,0)});renderer.compile(scene,camera);v.forEach(p=>p.m.visible=false)}catch(e){}}
-setTimeout(prewarm,300);setTimeout(idleAudio,1200);
+/* neredzama "iesildīšanas" bilde no tanka skatpunkta, kamēr atvērta izvēlne: ēnotāji un tekstūras sagatavojas iepriekš, tāpēc spēles sākumā nekas neiesalst */
+const warmRT=new THREE.WebGLRenderTarget(320,180);
+function warmView(){if(!player||state!=='menu')return;try{const cp=camera.position.clone(),cq=camera.quaternion.clone(),sp=sun.position.clone(),stp=sun.target.position.clone();
+  const fx=Math.round(player.x),fz=Math.round(player.z);sun.position.set(fx-60,90,fz+40);sun.target.position.set(fx,0,fz);sun.target.updateMatrixWorld();
+  for(const t of tanks())sync(t,0);placeCam();const e=enemies[0];if(e)setOutline(e,true);
+  const sh=new THREE.Mesh(shellGeo,sMatP);sh.position.set(player.x,3,player.z-8);scene.add(sh);const pv=parts.slice(0,2);pv.forEach(q=>{q.m.visible=true;q.m.position.set(player.x,3,player.z-10)});
+  renderer.setRenderTarget(warmRT);renderer.render(scene,camera);renderer.setRenderTarget(null);
+  scene.remove(sh);pv.forEach(q=>q.m.visible=false);if(e)setOutline(e,false);camera.position.copy(cp);camera.quaternion.copy(cq);sun.position.copy(sp);sun.target.position.copy(stp)}catch(err){try{renderer.setRenderTarget(null)}catch(_){}}}
+setTimeout(prewarm,300);setTimeout(warmView,700);setTimeout(idleAudio,1200);
 $('start').disabled=false;$('start').textContent=_t('Kaujā!');
 }
 }
