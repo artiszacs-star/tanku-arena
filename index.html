@@ -1141,11 +1141,14 @@ function assignSlots(k){const TEAM=TEAMS[k],al=enemies.filter(e=>e.alive&&(e.tk|
   const base=Math.atan2(sx,sz),n=al.length,step=n>2?Math.PI*2/n:n===2?Math.PI*2/3:0;al.sort((a,b)=>wrap(a.ang-base)-wrap(b.ang-base));
   al.forEach((e,i)=>{e.slot=base+(i-(n-1)/2)*step})}
 function enemyTarget(e){const a=allies[0];if(!a||!a.alive){e.tk='p';return player}if(!player.alive){e.tk='a';return a}
-  const pref=e.pref==='a'?a:player,oth=pref===player?a:player,vis=f=>Math.hypot(f.x-e.x,f.z-e.z)<E.range+10&&los(e,f),pick=!vis(pref)&&vis(oth)?oth:pref;
+  const vis=f=>Math.hypot(f.x-e.x,f.z-e.z)<E.range+10&&los(e,f);
+  if(allyOrder==='attack'){const da=Math.hypot(a.x-e.x,a.z-e.z),dp=Math.hypot(player.x-e.x,player.z-e.z),va=vis(a),vp=vis(player);
+    const pick=va&&(!vp||da<dp*1.2)?a:vp?player:(e.pref==='a'||da<70?a:player);e.tk=pick===player?'p':'a';return pick}
+  const pref=e.pref==='a'?a:player,oth=pref===player?a:player,pick=!vis(pref)&&vis(oth)?oth:pref;
   e.tk=pick===player?'p':'a';return pick}
 function prefFor(){if(!allies.length)return'p';const al=enemies.filter(e=>e.alive),na=al.filter(e=>e.pref==='a').length;return na<Math.round((al.length+1)*.3)?'a':'p'}
 function updAlly(a,dt){if(!a.alive)return;const p=player;
-  if((a.tgtT-=dt)<=0){a.tgtT=.4;let best=null,bd=1e9;for(const e of enemies)if(e.alive){const d=Math.hypot(e.x-a.x,e.z-a.z);if(d<300&&d<bd&&los(a,e)){bd=d;best=e}}a.tgt=best}
+  const atk=allyOrder==='attack';if((a.tgtT-=dt)<=0){a.tgtT=atk?.25:.4;let best=null,bd=1e9;for(const e of enemies)if(e.alive){const d=Math.hypot(e.x-a.x,e.z-a.z);if(d<(atk?380:300)&&d<bd&&los(a,e)){bd=d;best=e}}a.tgt=best}
   let gx,gz;if(p.alive&&allyOrder!=='attack'){const fx=Math.sin(p.h),fz=Math.cos(p.h);gx=p.x-fx*20+fz*16;gz=p.z-fz*20-fx*16}
   else{let tg=null,bd=1e9;for(const e of enemies)if(e.alive){const d=Math.hypot(e.x-a.x,e.z-a.z);if(d<bd){bd=d;tg=e}}
     if(tg&&bd<170){const ux=(a.x-tg.x)/bd,uz=(a.z-tg.z)/bd;gx=tg.x+ux*42+a.gx;gz=tg.z+uz*42+a.gz}else{gx=bases[1].x+a.gx;gz=bases[1].z+a.gz}}
@@ -1159,8 +1162,8 @@ function updAlly(a,dt){if(!a.alive)return;const p=player;
   a.chk-=dt;if(a.chk<=0){if(mv&&a.stuck<=0&&Math.hypot(a.x-a.lx,a.z-a.lz)<2.2){a.stuck=R(1,1.8);a.sdir=a.h+Math.PI*R(.55,.9)*(Math.random()<.5?1:-1)}a.lx=a.x;a.lz=a.z;a.chk=1.5}
   const t=a.tgt&&a.tgt.alive?a.tgt:null;let wantT=mv?a.h:a.tur;
   if(t){const d=Math.hypot(t.x-a.x,t.z-a.z),lead=d/E.ss*.7;wantT=Math.atan2(t.x+(t.vx||0)*lead-a.x,t.z+(t.vz||0)*lead-a.z)}
-  a.tur=turnTo(a.tur,wantT,E.trav*2*dt);a.rl-=dt;
-  if(t&&a.rl<=0&&Math.abs(wrap(wantT-a.tur))<.05){fire(a,'a');a.rl=3.6*R(.9,1.15)}}
+  a.tur=turnTo(a.tur,wantT,E.trav*(atk?2.6:2)*dt);a.rl-=dt;
+  if(t&&a.rl<=0&&Math.abs(wrap(wantT-a.tur))<(atk?.07:.05)){fire(a,'a');a.rl=(atk?2.5:3.6)*R(.9,1.15)}}
 function reinforce(dt){for(let i=pending.length-1;i>=0;i--){if((pending[i]-=dt)>0)continue;pending.splice(i,1);
     const pts=ES10.filter(([x,z])=>tanks().every(t=>!t.alive||Math.hypot(t.x-x,t.z-z)>16)).sort((a,b)=>Math.hypot(b[0]-player.x,b[1]-player.z)-Math.hypot(a[0]-player.x,a[1]-player.z));
     const[x,z]=pts.length?pts[Math.floor(Math.random()*Math.min(3,pts.length))]:ES10[Math.floor(Math.random()*ES10.length)];
