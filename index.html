@@ -429,7 +429,7 @@ function haystack(x,z){const g=new THREE.Group();g.position.set(x,0,z);g.rotatio
   ms[1].scale.set(R(.9,1.1),R(.9,1.15),R(.9,1.1));const o={x,z,hw:2.3,hd:2.3,sr:2.1,h:4.5,k:'hay'};obs.push(o);hays.push({x,z,ms:[g],o,r:2.4,big:true})}
 /* mazās mājas sabrūk, ja tanks tām uzbrauc */
 function updHouses(){if(!obs.hs)obs.hs=obs.filter(o=>o.crumble);for(const o of obs.hs){if(o.gone)continue;
-  for(const t of tanks()){if(!t.alive||Math.abs(t.v)<2.2)continue;const r=3.5*(t.sc||1),dx=Math.max(Math.abs(t.x-o.x)-o.hw,0),dz=Math.max(Math.abs(t.z-o.z)-o.hd,0);if(dx*dx+dz*dz>r*r)continue;crumble(o,t);break}}}
+  for(const t of tanks()){if(!t.alive||Math.abs(t.v)<1.2)continue;const r=4.3*(t.sc||1),dx=Math.max(Math.abs(t.x-o.x)-o.hw,0),dz=Math.max(Math.abs(t.z-o.z)-o.hd,0);if(dx*dx+dz*dz>r*r)continue;crumble(o,t);break}}}
 function crumble(o,t){o.gone=true;const c=o.crumble,i=obs.indexOf(o);if(i>=0)obs.splice(i,1);c.g.visible=false;covers=null;t.v*=.55;if(t===player)shake=Math.max(shake,.8);
   const g=new THREE.Group();g.position.set(o.x,0,o.z);g.rotation.y=c.ry;root.add(g);o.rub=g;
   const sl=mesh(roofGeo(c.w+.7,c.d+.7,c.w*.2),c.roofM,R(-.8,.8),.3,R(-.8,.8),g);sl.rotation.set(R(-.15,.15),R(-.35,.35),R(-.18,.18));
