@@ -227,7 +227,7 @@ const LV=[
  {name:'Krievija (rudens)',map:3,field:7,total:15,mix:[.2,.4,.4],D:{dm:1.2,rl:.85,sp:.035,tr:1.15},txt:'Rudens frontē ienaidnieks ir spēcīgs un šauj ātri un precīzi. Daudz smago tanku. Pretī stāv 15 tanki.'},
  {name:'Bosa cietoksnis',map:0,field:4,total:7,mix:[0,.45,.55],D:{dm:1.25,rl:.85,sp:.035,tr:1.15},boss:1,txt:'Senajās drupās tevi gaida BOSS – milzīgs smagais tanks. Viņa šāviens ir ļoti spēcīgs, bruņas biezas, bet tornis un korpuss griežas lēni, un viņš brauc ļoti lēni. Brauc apkārt, šauj sānos un neļauj viņam notēmēt. Uzvara ir tad, kad boss ir iznīcināts.'}];
 const DF=()=>story?LV[story-1].D:DIFF[diff];
-let allyOrder='follow',ordersOpen=false,scope=0,mode=1,story=0,menuMap=0,boss=null;const ZOOM=[1,3,6,10];
+let killCr=[],allyOrder='follow',ordersOpen=false,scope=0,mode=1,story=0,menuMap=0,boss=null;const ZOOM=[1,3,6,10];
 let quality='mid',diff=1,state='menu',camDist=12,camYaw=Math.PI,camPitch=.16,locked=false,lockT=0,muted=false;
 
 /* ---------- renderer & scene ---------- */
@@ -856,13 +856,16 @@ function makeTank(kind,cls){const isP=kind!=='e';
   /* running gear */
   const wheels=[];for(const s of[1,-1]){for(const z of[-2.3,-1.15,0,1.15,2.3])wheels.push([s,z,.56,.5]);wheels.push([s,3,.58,.44],[s,-3,.58,.46])}
   const IM=(geo,mat,n)=>{const im=new THREE.InstancedMesh(geo,mat,n);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;g.add(im);return im};
-  const m={g,hb,tur,gun,body,low,accM,reach:1.55+L+.3,toff:.25,gunZ:1.55,wheels,tyre:IM(TG.tyre,rubberM,wheels.length),disc:IM(TG.disc,discM,wheels.length),hub:IM(TG.hub,linkM,wheels.length),
+  const m={g,hb,tur,gun,body,low,accM,own:[body,low,accM,discM,decal],reach:1.55+L+.3,toff:.25,gunZ:1.55,wheels,tyre:IM(TG.tyre,rubberM,wheels.length),disc:IM(TG.disc,discM,wheels.length),hub:IM(TG.hub,linkM,wheels.length),
     gear:IM(TG.gear,linkM,2),links:IM(TG.link,linkM,LN*2),tl:0,tr:R(0,1),wl:0,wr:0};
   updTracks(m,0,0);return m}
 const olW={value:.08},outlineM=new THREE.MeshBasicMaterial({color:0xff2a1a,side:THREE.BackSide,fog:false});
 outlineM.onBeforeCompile=sh=>{sh.uniforms.olW=olW;sh.vertexShader='uniform float olW;\n'+sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+normal*olW;')};
 function addOutline(t){const list=[];t.m.hb.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.material.transparent)list.push(o)});
   t.ol=list.map(o=>{const q=new THREE.Mesh(o.geometry,outlineM);q.visible=false;q.castShadow=false;q.receiveShadow=false;o.add(q);return q})}
+/* atbrīvo tanka grafikas atmiņu, kad to noņem (citādi katrā jaunā kaujā spēle kļūst lēnāka) */
+const SHG=new Set(Object.values(TG));
+function disposeTank(t){try{t.m.g.traverse(o=>{if(o.geometry&&!SHG.has(o.geometry))o.geometry.dispose();if(o.isInstancedMesh&&o.dispose)o.dispose()});for(const mt of t.m.own||[]){if(mt.map&&mt.map.isCanvasTexture)mt.map.dispose();mt.dispose()}}catch(e){}}
 function setOutline(t,on){if(t&&t.ol)for(const q of t.ol)q.visible=on}
 function newTank(kind,x,z,h,cls){const isP=kind==='p',st=kind==='e'?CLS[cls||'m']:null,HP=isP?P.hp:kind==='a'?1200:st.hp,sc=st?st.sc:1;
   const m=makeTank(kind,cls);if(st){m.g.scale.setScalar(sc);m.reach*=sc;m.toff*=sc;m.body.color.setHex(st.tint)}
@@ -1104,7 +1107,7 @@ function hitTank(t,s){
   if(t===player){shake=Math.max(shake,.7);sClang(s.x,s.z,true);const h=$('hurt');h.style.boxShadow='inset 0 0 160px 50px rgba(229,72,58,.55)';setTimeout(()=>h.style.boxShadow='',140)}
   else if(s.small)sPing(s.x,s.z);else sClang(s.x,s.z,false);
   if(t.hp<=0){t.hp=0;kill(t,s.src)}}
-function kill(t,src){t.alive=false;t.v=0;boom(t.x,t.z,2.6);crater(t.x,t.z,4.5);sExplode(t.x,t.z);shake=Math.max(shake,t===player?1.4:.6);
+function kill(t,src){t.alive=false;t.v=0;boom(t.x,t.z,2.6);{const n=root.children.length;crater(t.x,t.z,4.5);if(root.children.length>n)killCr.push(root.children[root.children.length-1])}sExplode(t.x,t.z);shake=Math.max(shake,t===player?1.4:.6);
   t.m.body.color.setHex(0x3a3633);t.m.low.color.setHex(0x26241f);t.m.accM.color.setHex(0x1d1b17);t.m.tur.position.y+=.3;t.m.tur.rotation.set(-.18,t.m.tur.rotation.y,R(-.25,.25));
   if(t===player){setScope(0);if(state==='play'){if(allies.some(a=>a.alive)){spec=true;camDist=Math.max(camDist,14);$('cross').classList.add('hide');$('gm').classList.add('hide');$('spec').classList.remove('hide');toast(_t('Tavs tanks iznīcināts! Stefan turpina kauju.'))}else{state='dying';endT=2.4;win=false;endWhy='dead'}}}
   else if(t.team==='e'){kills++;$('kills').textContent=kills;if(src===player)myK[t.cls]++;else if(src&&src.kind==='a'){allyK[t.cls]++;toast(_t('Stefan iznīcināja ')+_t(({l:'vieglo',m:'vidējo',h:'smago',b:'BOSA'})[t.cls])+_t(' tanku!'))}dropCrate(t.x,t.z);
@@ -1268,7 +1271,7 @@ function mini(){mc.fillStyle=MAPS[mapId].mini;mc.fillRect(0,0,180,180);
 /* ---------- flow ---------- */
 const HUD=['top','fps','hpbox','ammo','mini','cross','gm','caps','capmsg'];
 const showHud=on=>HUD.forEach(id=>$(id).classList.toggle('hide',!on));
-function reset(){setOutline(olT,false);olT=null;for(const t of tanks()){scene.remove(t.m.g);t.bar&&t.bar.remove()}for(const c of crates)scene.remove(c.g);crates=[];
+function reset(){setOutline(olT,false);olT=null;for(const t of tanks()){scene.remove(t.m.g);t.bar&&t.bar.remove();disposeTank(t)}for(const c of killCr)c.parent&&c.parent.remove(c);killCr=[];for(const c of crates)scene.remove(c.g);crates=[];
   for(const s of shells){s.on=false;s.mesh.visible=false}for(const p of parts)p.m.visible=false;
   player=newTank('p',0,WALL-16,Math.PI);allies=mode===2?[Object.assign(newTank('a',-24,WALL-18,Math.PI),{gx:R(-8,8),gz:R(-8,8)})]:[];const L=story?LV[story-1]:null,pos=L?(L.boss?[ES10[9],ES10[1],ES10[3],ES10[7]]:ES10.slice(0,L.field)):(mode===2?ES10:ES5);enemies=pos.map(([x,z],i)=>{const c=L&&L.boss&&i===0?'b':randCls();return Object.assign(newTank('e',x,z,0,c),{pref:mode===2&&i%10%3===2?'a':'p',delay:c==='b'?R(2,4):R(0,L?6:10),ring:ringFor(c),slot:undefined,blind:0,goal:null,wait:0,lost:99,gx:R(-9,9),gz:R(-9,9)})});boss=enemies.find(e=>e.cls==='b')||null;
   resetTrees();resetFences();resetHay();resetHouses();for(const b of bases){b.prog=0;b.n=0}endWhy='';spec=false;allyOrder='follow';closeOrders();$('spec').classList.add('hide');for(const k in TEAMS)TEAMS[k].t=999;slotT=0;
@@ -1316,6 +1319,7 @@ addEventListener('blur',()=>{for(const c in keys)keys[c]=false;mouseDown=false;m
 addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;if(state!=='play')return;const now=performance.now();if(!locked&&!freeMouse())return;if(locked&&now-lockT<150)return;
   const mvx=e.movementX||0,mvy=e.movementY||0;if(Math.abs(mvx)>innerWidth*.3||Math.abs(mvy)>innerHeight*.3)return;
   const sn=.0014/ZOOM[scope];camYaw-=mvx*sn;camPitch=scope?cl(camPitch+mvy*sn*.6,-.15,.3):cl(camPitch+mvy*sn*.6,-.06,.5)});
+document.addEventListener('mouseleave',()=>{mx=innerWidth/2;my=innerHeight/2});addEventListener('mouseout',e=>{if(!e.relatedTarget){mx=innerWidth/2;my=innerHeight/2}});addEventListener('blur',()=>{mx=innerWidth/2;my=innerHeight/2});
 let noLock=false,lockReq=-1e9;const freeMouse=()=>noLock||performance.now()-lockReq>900;
 document.addEventListener('pointerlockerror',()=>{noLock=true});
 function lock(){if(locked)return;lockReq=performance.now();try{const r=cv.requestPointerLock&&cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{noLock=true});if(!cv.requestPointerLock)noLock=true}catch(e){noLock=true}}
