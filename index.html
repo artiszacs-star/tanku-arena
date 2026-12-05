@@ -212,6 +212,7 @@ function main(){
 const ARENA=245,WALL=250,SH=2.15,BASE_R=20,CAP=120;
 const P={hp:1500,speed:13,rev:6,turn:.9,trav:1.3,mag:4,intra:.3,reload:5.5,dmg:[95,125],ss:620};
 const E={hp:420,speed:10,turn:1.5,trav:1.25,reload:4.2,dmg:[70,95],ss:520,range:240};
+const TRAV=1/1.5;/* visu tanku torņi griežas 1,5x lēnāk */
 const CLS={l:{name:'Viegls',hp:260,speed:14,turn:2.2,trav:1.8,reload:3.2,dmg:[45,60],sc:.82,L:3.4,tint:0xfff4e0,spr:1.25},
   m:{name:'Vidējs',hp:420,speed:10,turn:1.5,trav:1.25,reload:4.2,dmg:[70,95],sc:1,L:4.2,tint:0xffffff,spr:1},
   h:{name:'Smags',hp:750,speed:6.5,turn:1,trav:.9,reload:6,dmg:[120,150],sc:1.2,L:5.2,tint:0x9a9488,spr:.8},
@@ -1132,7 +1133,7 @@ function updPlayer(dt){const p=player;if(!p.alive)return;
   p.v+=Math.sign(tgt-p.v)*Math.min(Math.abs(tgt-p.v),acc*dt);p.h+=tr*P.turn*dt;
   const ox=p.x,oz=p.z;p.x+=Math.sin(p.h)*p.v*dt;p.z+=Math.cos(p.h)*p.v*dt;collide(p);climb(p,ox,oz);
   p.vx=(p.x-ox)/dt;p.vz=(p.z-oz)/dt;
-  p.tur=turnTo(p.tur,Math.atan2(aim.x-p.x,aim.z-p.z),P.trav*dt);
+  p.tur=turnTo(p.tur,Math.atan2(aim.x-p.x,aim.z-p.z),P.trav*TRAV*dt);
   p.intra-=dt;if(p.reloadT>0){p.reloadT-=dt;if(p.reloadT<=0){p.reloadT=0;p.mag=P.mag;sReload(false)}}
   p.acT-=dt;if(p.acRel>0){p.acRel-=dt;if(p.acRel<=0){p.acRel=0;p.acAmmo=AC.mag;sReload(false)}}
   if((mouseDown2||k('Space'))&&p.acAmmo>0&&p.acT<=0&&p.acRel<=0){fire(p,'ac');shots++;p.acAmmo--;p.acT=AC.rate;if(!p.acAmmo){p.acRel=AC.reload;sReload(true)}}
@@ -1180,7 +1181,7 @@ function updAlly(a,dt){if(!a.alive)return;const p=player;
   a.chk-=dt;if(a.chk<=0){if(mv&&a.stuck<=0&&Math.hypot(a.x-a.lx,a.z-a.lz)<2.2){a.stuck=R(1,1.8);a.sdir=a.h+Math.PI*R(.55,.9)*(Math.random()<.5?1:-1)}a.lx=a.x;a.lz=a.z;a.chk=1.5}
   const t=a.tgt&&a.tgt.alive?a.tgt:null;let wantT=mv?a.h:a.tur;
   if(t){const d=Math.hypot(t.x-a.x,t.z-a.z),lead=d/E.ss*.7;wantT=Math.atan2(t.x+(t.vx||0)*lead-a.x,t.z+(t.vz||0)*lead-a.z)}
-  a.tur=turnTo(a.tur,wantT,E.trav*(atk?2.6:2)*dt);a.rl-=dt;
+  a.tur=turnTo(a.tur,wantT,E.trav*TRAV*(atk?2.6:2)*dt);a.rl-=dt;
   if(t&&a.rl<=0&&Math.abs(wrap(wantT-a.tur))<(atk?.07:.05)){fire(a,'a');a.rl=(atk?2.5:3.6)*R(.9,1.15)}}
 function reinforce(dt){for(let i=pending.length-1;i>=0;i--){if((pending[i]-=dt)>0)continue;pending.splice(i,1);
     const pts=ES10.filter(([x,z])=>tanks().every(t=>!t.alive||Math.hypot(t.x-x,t.z-z)>16)).sort((a,b)=>Math.hypot(b[0]-player.x,b[1]-player.z)-Math.hypot(a[0]-player.x,a[1]-player.z));
@@ -1220,7 +1221,7 @@ function updEnemy(e,dt){if(!e.alive)return;if((e.tgtT-=dt)<=0){e.tgtT=.5;e.tgt=e
   const eox=e.x,eoz=e.z;e.x+=Math.sin(e.h)*e.v*dt;e.z+=Math.cos(e.h)*e.v*dt;collide(e);climb(e,eox,eoz);e.vx=(e.x-eox)/dt;e.vz=(e.z-eoz)/dt;
   e.chk-=dt;if(e.chk<=0){if(mv&&e.stuck<=0&&Math.hypot(e.x-e.lx,e.z-e.lz)<2.2){e.stuck=R(1,1.8);e.sdir=e.h+Math.PI*R(.55,.9)*(Math.random()<.5?1:-1)}e.lx=e.x;e.lz=e.z;e.chk=1.5}
   const lead=d/E.ss*.7,wantT=e.see?Math.atan2(p.x+p.vx*lead-e.x,p.z+p.vz*lead-e.z):(mv?e.h:e.tur);
-  e.tur=turnTo(e.tur,wantT,e.st.trav*D.tr*dt);e.rl-=dt;
+  e.tur=turnTo(e.tur,wantT,e.st.trav*TRAV*D.tr*dt);e.rl-=dt;
   if(e.see&&e.rl<=0&&d<E.range&&Math.abs(wrap(wantT-e.tur))<.05){fire(e,'e');e.rl=e.st.reload*D.rl*R(.85,1.2)}}
 function sync(t,dt){{const sc=t.sc||1,fx=Math.sin(t.h),fz=Math.cos(t.h),L=2.6*sc,W=1.7*sc,hf=gh(t.x+fx*L,t.z+fz*L),hb=gh(t.x-fx*L,t.z-fz*L),hr=gh(t.x+fz*W,t.z-fx*W),hl=gh(t.x-fz*W,t.z+fx*W),k=Math.min(1,dt*9),gy=gh(t.x,t.z);
   t.tp=(t.tp||0)+(Math.atan2(hb-hf,2*L)-(t.tp||0))*k;t.tr=(t.tr||0)+(Math.atan2(hr-hl,2*W)-(t.tr||0))*k;const yT=Math.max(gy,(hf+hb+hr+hl)/4);t.vy=t.vy===undefined?yT:t.vy+(yT-t.vy)*Math.min(1,dt*12);
