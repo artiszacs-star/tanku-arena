@@ -259,8 +259,8 @@ function gh(x,z){if(!HF)return 0;const fx=x+WALL,fz=z+WALL;if(fx<0||fz<0||fx>=HG
   return(HF[k]*(1-u)+HF[k+1]*u)*(1-v)+(HF[k+HG]*(1-u)+HF[k+HG+1]*u)*v}
 function addBump(x,z,a,bb,h,rot){const b={x,z,a,b:bb,h,rot,c:Math.cos(rot),s:Math.sin(rot)};bumps.push(b);
   const sx=Math.max(16,Math.round(a*1.5)),sz=Math.max(12,Math.round(bb*1.5)),g=new THREE.PlaneGeometry(2*a,2*bb,sx,sz),p=g.attributes.position,uv=g.attributes.uv;
-  for(let i=0;i<p.count;i++){const lx=p.getX(i),lz=-p.getY(i),wx=x+lx*b.c-lz*b.s,wz=z+lx*b.s+lz*b.c;p.setXYZ(i,wx,bumpH(b,wx,wz)-.06,wz);uv.setXY(i,wx/3200+.5,-wz/3200+.5)}
-  g.computeVertexNormals();const m=new THREE.Mesh(g,groundMat);m.receiveShadow=true;m.castShadow=true;root.add(m);return b}
+  const col=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const lx=p.getX(i),lz=-p.getY(i),wx=x+lx*b.c-lz*b.s,wz=z+lx*b.s+lz*b.c,hh=bumpH(b,wx,wz),t=hh/h,c=.9+.22*t;p.setXYZ(i,wx,hh-.06,wz);uv.setXY(i,wx/3200+.5,-wz/3200+.5);col[i*3]=c;col[i*3+1]=c*.99;col[i*3+2]=c*.95}
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();if(!groundMat.userData.bm){const bm=groundMat.clone();bm.vertexColors=true;groundMat.userData.bm=bm}const m=new THREE.Mesh(g,groundMat.userData.bm);m.receiveShadow=true;m.castShadow=true;root.add(m);return b}
 function finishTerrain(id){const F=new Float32Array(HG*HG);for(const b of BUMPS[id]){const R0=Math.max(b.a,b.b);
   for(let j=Math.max(0,Math.floor(b.z-R0+WALL));j<=Math.min(HG-1,Math.ceil(b.z+R0+WALL));j++)for(let i=Math.max(0,Math.floor(b.x-R0+WALL));i<=Math.min(HG-1,Math.ceil(b.x+R0+WALL));i++){const h=bumpH(b,i-WALL,j-WALL),k=j*HG+i;if(h>F[k])F[k]=h}}
   HMAPS[id]=F}
@@ -538,7 +538,7 @@ function buildDesert(){root=desertG;obs=obsD;trees=treesD;fenceBegin(fencesD);bu
   fuelTank(-150,40,0);fuelTank(-142,40,0);fuelTank(155,-86,1);waterTower(92,-128);waterTower(-96,98);
   /* dunes, containers, wrecks, rocks, tank traps */
   const rnd=(want,pad,fn)=>{for(let i=0,n=0;i<900&&n<want;i++){const x=R(-ARENA+22,ARENA-22),z=R(-ARENA+22,ARENA-22);if(!free(x,z,pad))continue;fn(x,z);n++}};
-  rnd(24,30,(x,z)=>{if(Math.abs(x+188)<48)return;addBump(x,z,R(18,30),R(11,16),R(2.6,4.8),R(0,Math.PI))});finishTerrain(1);
+  rnd(24,34,(x,z)=>{if(Math.abs(x+188)<52)return;addBump(x,z,R(22,34),R(14,20),R(3.8,6.4),R(0,Math.PI))});finishTerrain(1);
   rnd(22,9,(x,z)=>container(x,z,Math.floor(R(0,2)),Math.random()<.3?2:1));
   rnd(10,8,(x,z)=>truck(x,z,R(0,6.28)));
   rnd(30,8,(x,z)=>{const w=R(4,8),d=R(4,8),m=mesh(rockGeo(),rockMD,x,.9,z);m.scale.set(w*.6,R(2,3.2),d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3.2})});
