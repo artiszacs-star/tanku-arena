@@ -271,7 +271,7 @@ const COINV={l:10,m:15,h:25,b:120};
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:+v||0}catch(e){return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
 let coins=lsGet('tanku-monetas',0),gunLv=Math.min(GUNS.length-1,Math.max(0,lsGet('tanku-stobrs',0))),armLv=Math.min(ARM.length-1,Math.max(0,lsGet('tanku-brunas',0))),runCoins=0;
 let killCr=[],allyOrder='follow',ordersOpen=false,scope=0,mode=1,story=0,menuMap=0,bosses=[];const ZOOM=[1,3,6,10];
-let quality='mid',diff=1,state='menu',camDist=12,camYaw=Math.PI,camPitch=.16,locked=false,lockT=0,muted=false;
+let camCur=null,camDt=.016,quality='mid',diff=1,state='menu',camDist=12,camYaw=Math.PI,camPitch=.16,locked=false,lockT=0,muted=false;
 
 /* ---------- renderer & scene ---------- */
 const cv=$('game');
@@ -1411,7 +1411,7 @@ function reset(){setOutline(olT,false);olT=null;for(const t of tanks()){scene.re
   for(const s of shells){s.on=false;s.mesh.visible=false}for(const p of parts)p.m.visible=false;
   player=newTank('p',0,WALL-16,Math.PI);allies=mode===2?[Object.assign(newTank('a',-24,WALL-18,Math.PI),{gx:R(-8,8),gz:R(-8,8)})]:[];const L=story?LV[story-1]:null,pos=L?(L.boss?[...[9,5,6,2].slice(0,L.boss),...[1,3,7,8,0,4].slice(0,L.field-L.boss)].map(k=>ES10[k]):ES10.slice(0,L.field)):(mode===2?ES10:ES5);enemies=pos.map(([x,z],i)=>{const c=L&&L.boss&&i<L.boss?'b':randCls();return Object.assign(newTank('e',x,z,0,c),{pref:mode===2&&i%10%3===2?'a':'p',delay:c==='b'?R(2,4):R(0,L?6:10),ring:ringFor(c),slot:undefined,blind:0,goal:null,wait:0,lost:99,gx:R(-9,9),gz:R(-9,9)})});bosses=enemies.filter(e=>e.cls==='b');runCoins=0;setT($('gunN'),GUNS[gunLv].n.split(' ·')[0]);
   resetTrees();resetFences();resetHay();resetHouses();for(const b of bases){b.prog=0;b.n=0}endWhy='';spec=false;allyOrder='follow';closeOrders();$('spec').classList.add('hide');for(const k in TEAMS)TEAMS[k].t=999;slotT=0;
-  time=0;kills=0;shots=0;hits=0;win=false;shake=0;camYaw=Math.PI;camPitch=.16;myK={l:0,m:0,h:0,b:0};allyK={l:0,m:0,h:0,b:0};totalE=story?LV[story-1].total:enemies.length*2;spawned=enemies.length;pending=[];fresh={mode,story,lang:uiLang,p:player};if(state!=='play')setTimeout(()=>{if(typeof warmView==='function')warmView()},120);$('kills').textContent='0';$('ne').textContent=totalE}
+  time=0;kills=0;shots=0;hits=0;win=false;shake=0;camYaw=Math.PI;camPitch=.16;camCur=null;myK={l:0,m:0,h:0,b:0};allyK={l:0,m:0,h:0,b:0};totalE=story?LV[story-1].total:enemies.length*2;spawned=enemies.length;pending=[];fresh={mode,story,lang:uiLang,p:player};if(state!=='play')setTimeout(()=>{if(typeof warmView==='function')warmView()},120);$('kills').textContent='0';$('ne').textContent=totalE}
 function start(){initAudio();if(ac&&ac.resume)ac.resume();/* izmanto izvēlnē jau sagatavoto kauju, lai sākumā nekas neraustītos */if(!(fresh&&fresh.mode===mode&&fresh.story===story&&fresh.lang===uiLang&&fresh.p===player))reset();fresh=null;setScope(0);$('lvl').classList.toggle('hide',!story);$('tcoin').classList.toggle('hide',!story);state='play';sStarter();
   ['menu','end','pause'].forEach(id=>$(id).classList.add('hide'));showHud(true);document.body.classList.add('play');document.body.classList.toggle('duo',allies.length>0);$('abox').classList.toggle('hide',!allies.length)}
 const unlock=()=>{try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}};
@@ -1520,6 +1520,8 @@ function placeCam(){const p=focus(),cp=Math.cos(camPitch),fx=Math.sin(camYaw)*cp
   if(scope){camera.position.set(p.x+Math.sin(camYaw)*1.4+R(-.05,.05)*shake,3.1+(p.vy||0),p.z+Math.cos(camYaw)*1.4);camera.lookAt(camera.position.x+fx,camera.position.y+fy,camera.position.z+fz);camera.updateMatrixWorld();return}
   let d=camDist;for(;d>3;d-=.5){const x=p.x-fx*d,z=p.z-fz*d;if(Math.abs(x)<WALL-3&&Math.abs(z)<WALL-3)break}
   for(let s=2;s<d;s+=.6){const x=p.x-fx*s,z=p.z-fz*s,y=py-fy*s+1.2;let hit=false;for(const o of obs)if(o.hg&&Math.abs(x-o.x)<o.hw+.4&&Math.abs(z-o.z)<o.hd+.4&&hitShape(o,x,z,y)){hit=true;break}if(hit){d=Math.max(2.5,s-1);break}}
+  /* kamera pietuvojas uzreiz (lai neielīstu sienā), bet attālinās vienmērīgi, nevis lēcienā */
+  if(camCur===null||d<camCur)camCur=d;else camCur+=(d-camCur)*Math.min(1,camDt*5);d=camCur;
   camera.position.set(p.x-fx*d+R(-.3,.3)*shake,py-fy*d+1.2+R(-.3,.3)*shake,p.z-fz*d);{const cg=gh(camera.position.x,camera.position.z)+1.3;if(camera.position.y<cg)camera.position.y=cg}
   camera.lookAt(camera.position.x+fx,camera.position.y+fy,camera.position.z+fz);camera.updateMatrixWorld()}
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
@@ -1540,6 +1542,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,Math.max(.0
   sky.position.copy(camera.position);if(state!=='pause')updSnow(dt,now/1000);waveFlags(now/1000);
   {const F=player&&state!=='menu'?focus():null,fx=F?Math.round(F.x):0,fz=F?Math.round(F.z):0;sun.position.set(fx-60,90,fz+40);sun.target.position.set(fx,0,fz)}
   if(state!=='pause'){for(const t of tanks())sync(t,dt);updParts(dt)}
+  /* kameru noliek vēlreiz pēc tam, kad tanks ir pārvietots – citādi kamera atpalika par vienu kadru un braucot tanks uz ekrāna raustījās */
+  if(state==='play'||state==='dying'){camDt=dt;placeCam()}
   if(state!=='pause')engines(dt);flash.intensity=Math.max(0,flash.intensity-dt*9);shake=Math.max(0,shake-dt*2.2);
   renderer.render(scene,camera)}
 applyQuality(quality);reset();requestAnimationFrame(loop);
