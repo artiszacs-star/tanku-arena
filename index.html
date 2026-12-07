@@ -137,9 +137,9 @@ details.pop>.pp p{font-size:14px;color:#d8dccd;margin:0 0 12px}
 .tcard .im{display:block;width:100%;aspect-ratio:16/9;border-radius:8px;background:radial-gradient(ellipse at 50% 70%,rgba(255,240,200,.1),transparent 70%) center/contain no-repeat}
 .tcard b{display:flex;justify-content:space-between;gap:6px;font:400 16px 'Russo One',sans-serif;margin:4px 0 2px}.tcard b small{font:12px Rubik,sans-serif;color:var(--brass);align-self:center}
 .tcard .ds{display:block;color:var(--mute);font-size:12px;line-height:1.35;min-height:3.9em;margin-bottom:4px}
-.st>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st{display:grid;grid-template-columns:8.6em minmax(0,1fr) 4em;align-items:center;gap:6px;font-size:11.5px;color:#cfd4c2;margin-top:3px}
+.st>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st{display:grid;grid-template-columns:minmax(0,8.6em) minmax(20px,1fr) auto;align-items:center;gap:6px;font-size:11.5px;color:#cfd4c2;margin-top:3px}
 .st i{display:block;height:6px;background:#0b0d09;border-radius:3px;overflow:hidden}.st i u{display:block;height:100%;background:linear-gradient(90deg,#c98a2a,#ffd27a)}.st em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mate .tag{font:12px Rubik,sans-serif;padding:2px 8px;border-radius:10px;background:#2c3324;color:var(--mute)}.mate[aria-pressed=true] .tag{background:var(--brass);color:#1a1606}
+.mate .tag{white-space:nowrap;font:12px Rubik,sans-serif;padding:2px 8px;border-radius:10px;background:#2c3324;color:var(--mute)}.mate[aria-pressed=true] .tag{background:var(--brass);color:#1a1606}
 .mfoot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:22px;align-items:end}
 .mopts .opt{margin:0}.mbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mbtns .go{margin:0}.mbtns #start{grid-column:span 2}.mbtns #storyNew{grid-column:span 2}.mbtns .go.story,.mbtns .go.alt{font-size:15px;min-height:48px;line-height:1.2}
 @media(max-width:980px){.mrow,.mfoot{grid-template-columns:minmax(0,1fr)}}
@@ -1522,7 +1522,7 @@ $('mcards').addEventListener('click',e=>{const b=e.target.closest('[data-mate]')
   try{localStorage.setItem('tanku-komanda',JSON.stringify(team))}catch(er){}renderMates();if(player&&(state==='menu'))reset()});
 function tankThumbs(){try{const W=320,H=180,r2=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r2.setPixelRatio(1);r2.setSize(W,H,false);r2.setClearColor(0x000000,0);
   const sc2=new THREE.Scene();sc2.add(new THREE.HemisphereLight(0xeef2f4,0x5a4c36,.85));const dl=new THREE.DirectionalLight(0xffe2bc,1.35);dl.position.set(-5,9,7);sc2.add(dl);
-  const cam=new THREE.PerspectiveCamera(28,W/H,.1,100);cam.position.set(10.5,5.6,12.5);cam.lookAt(0,1.15,0);
+  const cam=new THREE.PerspectiveCamera(28,W/H,.1,100);cam.position.set(8.6,4.6,10.2);cam.lookAt(0,1.05,0);
   for(const [key,kind,T] of [['pl','p',PT.l],['pm','p',PT.m],['ph','p',PT.h],['al','a',MT.l],['am','a',MT.m],['ah','a',MT.h]]){const m=makeTank(kind);
     m.g.scale.setScalar(T.sc);m.gun.scale.set(T.gw,T.gw,T.gl);m.g.rotation.y=.35;m.tur.rotation.y=.3;sc2.add(m.g);r2.render(sc2,cam);THUMB[key]=r2.domElement.toDataURL('image/png');sc2.remove(m.g);disposeTank({m})}
   r2.dispose();if(r2.forceContextLoss)r2.forceContextLoss()}catch(er){}renderCards();renderMates()}
