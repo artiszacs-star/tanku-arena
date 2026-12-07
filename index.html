@@ -1177,7 +1177,7 @@ $('fClear').onclick=()=>{userSnd.engine=userSnd.shot=userSnd.hit=userBuf.engine=
 
 /* ---------- game state ---------- */
 let myK={l:0,m:0,h:0,b:0},allyK={l:0,m:0,h:0,b:0},totalE=10,spawned=0,pending=[];
-let spec=false,endWhy='',player=null,enemies=[],crates=[],time=0,kills=0,shots=0,hits=0,shake=0,endT=0,win=false;
+let fresh=null,spec=false,endWhy='',player=null,enemies=[],crates=[],time=0,kills=0,shots=0,hits=0,shake=0,endT=0,win=false;
 const shells=[],shellGeo=new THREE.CylinderGeometry(.06,.06,.9,6).rotateX(Math.PI/2);
 const sMatP=new THREE.MeshBasicMaterial({color:0x141414}),sMatE=sMatP,sMatAC=sMatP;
 let allies=[];const tanks=()=>player?[player,...allies,...enemies]:enemies;
@@ -1411,8 +1411,8 @@ function reset(){setOutline(olT,false);olT=null;for(const t of tanks()){scene.re
   for(const s of shells){s.on=false;s.mesh.visible=false}for(const p of parts)p.m.visible=false;
   player=newTank('p',0,WALL-16,Math.PI);allies=mode===2?[Object.assign(newTank('a',-24,WALL-18,Math.PI),{gx:R(-8,8),gz:R(-8,8)})]:[];const L=story?LV[story-1]:null,pos=L?(L.boss?[...[9,5,6,2].slice(0,L.boss),...[1,3,7,8,0,4].slice(0,L.field-L.boss)].map(k=>ES10[k]):ES10.slice(0,L.field)):(mode===2?ES10:ES5);enemies=pos.map(([x,z],i)=>{const c=L&&L.boss&&i<L.boss?'b':randCls();return Object.assign(newTank('e',x,z,0,c),{pref:mode===2&&i%10%3===2?'a':'p',delay:c==='b'?R(2,4):R(0,L?6:10),ring:ringFor(c),slot:undefined,blind:0,goal:null,wait:0,lost:99,gx:R(-9,9),gz:R(-9,9)})});bosses=enemies.filter(e=>e.cls==='b');runCoins=0;setT($('gunN'),GUNS[gunLv].n.split(' ·')[0]);
   resetTrees();resetFences();resetHay();resetHouses();for(const b of bases){b.prog=0;b.n=0}endWhy='';spec=false;allyOrder='follow';closeOrders();$('spec').classList.add('hide');for(const k in TEAMS)TEAMS[k].t=999;slotT=0;
-  time=0;kills=0;shots=0;hits=0;win=false;shake=0;camYaw=Math.PI;camPitch=.16;myK={l:0,m:0,h:0,b:0};allyK={l:0,m:0,h:0,b:0};totalE=story?LV[story-1].total:enemies.length*2;spawned=enemies.length;pending=[];$('kills').textContent='0';$('ne').textContent=totalE}
-function start(){initAudio();if(ac&&ac.resume)ac.resume();reset();setScope(0);$('lvl').classList.toggle('hide',!story);state='play';sStarter();
+  time=0;kills=0;shots=0;hits=0;win=false;shake=0;camYaw=Math.PI;camPitch=.16;myK={l:0,m:0,h:0,b:0};allyK={l:0,m:0,h:0,b:0};totalE=story?LV[story-1].total:enemies.length*2;spawned=enemies.length;pending=[];fresh={mode,story,lang:uiLang,p:player};if(state!=='play')setTimeout(()=>{if(typeof warmView==='function')warmView()},120);$('kills').textContent='0';$('ne').textContent=totalE}
+function start(){initAudio();if(ac&&ac.resume)ac.resume();/* izmanto izvēlnē jau sagatavoto kauju, lai sākumā nekas neraustītos */if(!(fresh&&fresh.mode===mode&&fresh.story===story&&fresh.lang===uiLang&&fresh.p===player))reset();fresh=null;setScope(0);$('lvl').classList.toggle('hide',!story);state='play';sStarter();
   ['menu','end','pause'].forEach(id=>$(id).classList.add('hide'));showHud(true);document.body.classList.add('play');document.body.classList.toggle('duo',allies.length>0);$('abox').classList.toggle('hide',!allies.length)}
 const unlock=()=>{try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}};
 function setPause(on){if(on&&state==='play'){closeOrders();state='pause';setScope(0);unlock();if(ac&&ac.suspend)ac.suspend();$('pause').classList.remove('hide');document.body.classList.remove('play');mouseDown=false}
@@ -1494,7 +1494,9 @@ let aimOK=false;
 function aimRay(){const o=ray.ray.origin,d=ray.ray.direction,hl=Math.hypot(d.x,d.z)||1e-6,ux=d.x/hl,uz=d.z/hl,cand=[],ct=[];
   for(const q of obs){const rx=q.x-o.x,rz=q.z-o.z,al=rx*ux+rz*uz;if(al<-6)continue;if(Math.abs(rx*uz-rz*ux)<Math.max(q.hw,q.hd)+1)cand.push(q)}
   for(const t of tanks())if(t!==player){const rx=t.x-o.x,rz=t.z-o.z;if(rx*ux+rz*uz>-6&&Math.abs(rx*uz-rz*ux)<4.5*(t.sc||1))ct.push(t)}
-  aimOK=true;for(let s=1;s<520;s+=s<80?.4:.8){const x=o.x+d.x*s,y=o.y+d.y*s,z=o.z+d.z*s;
+  /* tēmē tikai uz to, kas ir tanka priekšā: koki, žogi, mājas un pakalni starp kameru un tanku netiek ņemti vērā (citādi tornis apgriezās atpakaļ) */
+  const s0=player?Math.max(1,((player.x-o.x)*ux+(player.z-o.z)*uz)/hl+1):1;
+  aimOK=true;for(let s=s0;s<520;s+=s<80?.4:.8){const x=o.x+d.x*s,y=o.y+d.y*s,z=o.z+d.z*s;
     const gy=gh(x,z);if(y<=gy+.05||Math.abs(x)>WALL||Math.abs(z)>WALL){aim.set(x,Math.max(gy,Math.min(y,gy+6)),z);return}
     if(y<60){for(const t of ct){const sc=t.sc||1;if(y-t.gy<3.3*sc&&y>t.gy-.5){const ex=x-t.x,ez=z-t.z,sn=Math.sin(t.h),cs=Math.cos(t.h);if(Math.abs(ex*cs-ez*sn)<1.8*sc&&Math.abs(ex*sn+ez*cs)<3.5*sc){aim.set(x,y,z);return}}}
       for(const q of cand)if(Math.abs(x-q.x)<q.hw+.5&&Math.abs(z-q.z)<q.hd+.5&&y<(q.h!==undefined?q.h:q.tree?8:40)&&hitShape(q,x,z,y)){aim.set(x,y,z);return}}}
