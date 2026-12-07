@@ -1376,6 +1376,12 @@ function reinforce(dt){for(let i=pending.length-1;i>=0;i--){if((pending[i]-=dt)>
     const c=randCls();enemies.push(Object.assign(newTank('e',x,z,0,c),{pref:prefFor(),delay:0,ring:ringFor(c),slot:undefined,blind:0,goal:null,wait:0,lost:99,gx:R(-9,9),gz:R(-9,9)}));
     toast(_t('Ienaidnieka papildspēki: ')+_t(CLS[c].name).toLowerCase()+_t(' tanks'))}}
 function toast(txt){const d=document.createElement('div');d.className='toast';d.textContent=txt;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+/* iestrēdzis boss meklē brīvu ceļu apkārt šķērslim (piem., vilciena vagoniem): izvēlas tuvāko punktu, līdz kuram ceļš ir brīvs un kas ir tuvāk tev */
+function freeSeg(x1,z1,x2,z2,r){const L=Math.hypot(x2-x1,z2-z1),n=Math.ceil(L/2);for(let i=1;i<=n;i++){const x=x1+(x2-x1)*i/n,z=z1+(z2-z1)*i/n;if(Math.abs(x)>ARENA-6||Math.abs(z)>ARENA-6)return false;
+  for(const o of obs){if(o.k||o.sub)continue;if(Math.abs(x-o.x)<o.hw+r&&Math.abs(z-o.z)<o.hd+r)return false}}return true}
+function bossDetour(e){const p=e.tgt||player,r=2.2*(e.sc||1);let best=null,bs=1e9;
+  for(const rad of[22,36,52])for(let k=0;k<24;k++){const a=k/24*Math.PI*2,x=e.x+Math.sin(a)*rad,z=e.z+Math.cos(a)*rad;if(!freeSeg(e.x,e.z,x,z,r))continue;const sc=Math.hypot(p.x-x,p.z-z)+(freeSeg(x,z,p.x,p.z,r)?0:25);if(sc<bs){bs=sc;best=[x,z]}}
+  return best}
 function updEnemy(e,dt){if(!e.alive)return;if((e.tgtT-=dt)<=0){e.tgtT=.5;e.tgt=enemyTarget(e)}const p=e.tgt||player,D=DF(),pb=bases[0],TEAM=TEAMS[e.tk||'p'];
   const dx=p.x-e.x,dz=p.z-e.z,d=Math.hypot(dx,dz)||.01,ux=dx/d,uz=dz/d;
   e.losT=(e.losT||0)-dt;if(!p.alive)e.see=false;else if(e.losT<=0){e.see=d<E.range+10&&los(e,p);e.losT=.25}
@@ -1385,6 +1391,11 @@ function updEnemy(e,dt){if(!e.alive)return;if((e.tgtT-=dt)<=0){e.tgtT=.5;e.tgt=e
   const inBase=Math.hypot(pb.x-e.x,pb.z-e.z)<BASE_R-3;
   let wx=0,wz=0,mv=0,spd=.55;
   if(e.stuck>0){e.stuck-=dt;wx=Math.sin(e.sdir);wz=Math.cos(e.sdir);mv=1}
+  else if(e.cls==='b'&&p.alive&&e.delay<=0){                /* boss: nestāv uz vietas, bet pamazām brauc tev virsū; apstājas tikai tuvu, kad tevi redz */
+    e.goal=null;if(e.wp&&((e.wpT-=dt)<=0||Math.hypot(e.wp[0]-e.x,e.wp[1]-e.z)<5))e.wp=null;if(e.wp||!(e.see&&d<24)){const tx=e.wp?e.wp[0]:p.x+e.gx,tz=e.wp?e.wp[1]:p.z+e.gz,vx=tx-e.x,vz=tz-e.z,gd=Math.hypot(vx,vz)||.01;wx=vx/gd;wz=vz/gd;mv=1;spd=e.see?.75:1;
+      for(const o of obs){if(o.k)continue;const ox=e.x-cl(e.x,o.x-o.hw,o.x+o.hw),oz=e.z-cl(e.z,o.z-o.hd,o.z+o.hd),od=Math.hypot(ox,oz);if(od<9&&od>.01){const f=(9-od)/9*1.6;wx+=ox/od*f;wz+=oz/od*f}}
+      for(const o of enemies)if(o!==e&&o.alive){const ox=e.x-o.x,oz=e.z-o.z,od=Math.hypot(ox,oz);if(od<14&&od>.01){const f=(14-od)/14*1.2;wx+=ox/od*f;wz+=oz/od*f}}
+      const m=ARENA-6;if(e.x<-m)wx+=1;if(e.x>m)wx-=1;if(e.z<-m)wz+=1;if(e.z>m)wz-=1}}
   else if(p.alive&&TEAM.t<3&&!inBase&&e.delay<=0){            /* encircle: every tank takes its own side around the player */
     e.goal=null;const tx=TEAM.x,tz=TEAM.z,dd=Math.hypot(e.x-tx,e.z-tz)||.01,ca=Math.atan2(e.x-tx,e.z-tz),sl=e.slot===undefined?ca:e.slot,da=wrap(sl-ca),r=e.ring;
     const ga=Math.abs(da)>.45?ca+Math.sign(da)*.55:sl,gx=cl(tx+Math.sin(ga)*r,-ARENA+6,ARENA-6),gz=cl(tz+Math.cos(ga)*r,-ARENA+6,ARENA-6),vx=gx-e.x,vz=gz-e.z,gd=Math.hypot(vx,vz)||.01;
@@ -1406,7 +1417,7 @@ function updEnemy(e,dt){if(!e.alive)return;if((e.tgtT-=dt)<=0){e.tgtT=.5;e.tgt=e
   let da=0;if(mv){const want=Math.atan2(wx,wz);da=wrap(want-e.h);e.h=turnTo(e.h,want,e.st.turn*dt)}
   e.v+=(e.st.speed*spd*mv*Math.max(0,Math.cos(da))*(inWater(e)?.5:1)-e.v)*Math.min(1,dt*2);
   const eox=e.x,eoz=e.z;e.x+=Math.sin(e.h)*e.v*dt;e.z+=Math.cos(e.h)*e.v*dt;collide(e);climb(e,eox,eoz);e.vx=(e.x-eox)/dt;e.vz=(e.z-eoz)/dt;
-  e.chk-=dt;if(e.chk<=0){if(mv&&e.stuck<=0&&Math.hypot(e.x-e.lx,e.z-e.lz)<2.2){e.stuck=R(1,1.8);e.sdir=e.h+Math.PI*R(.55,.9)*(Math.random()<.5?1:-1)}e.lx=e.x;e.lz=e.z;e.chk=1.5}
+  e.chk-=dt;if(e.chk<=0){if(mv&&e.stuck<=0&&Math.hypot(e.x-e.lx,e.z-e.lz)<2.2){e.stuck=R(1,1.8);e.sdir=e.h+Math.PI*R(.55,.9)*(Math.random()<.5?1:-1);if(e.cls==='b'){e.wp=bossDetour(e);e.wpT=9}}e.lx=e.x;e.lz=e.z;e.chk=1.5}
   const lead=d/E.ss*.7,wantT=e.see?Math.atan2(p.x+p.vx*lead-e.x,p.z+p.vz*lead-e.z):(mv?e.h:e.tur);
   e.tur=turnTo(e.tur,wantT,e.st.trav*TRAV*D.tr*dt);e.rl-=dt;
   if(e.see&&e.rl<=0&&d<E.range&&Math.abs(wrap(wantT-e.tur))<.05){fire(e,'e');e.rl=e.st.reload*D.rl*R(.85,1.2)}}
