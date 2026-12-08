@@ -1354,7 +1354,7 @@ function separate(){const all=tanks();for(let i=0;i<all.length;i++)for(let j=i+1
 
 const AC={mag:60,rate:.125,reload:4,dmg:[12,18],ss:750};
 function fire(t,kind){const own=kind==='p'||kind==='ac',small=kind==='ac';
-  const spr=kind==='e'?DF().sp*t.st.spr*(Math.abs(t.v)<1?.55:1):kind==='a'?.012:small?.003:0;
+  const spr=kind==='e'?DF().sp*t.st.spr*(Math.abs(t.v)<1?.55:1):kind==='a'?(Math.abs(t.v)<1?.005:.012):small?.003:0;
   let d=t.tur+R(-1,1)*spr,dx=Math.sin(d),dz=Math.cos(d);const bx=t.x+Math.sin(t.h)*t.m.toff,bz=t.z+Math.cos(t.h)*t.m.toff;
   let x,z;if(small){const ct=Math.cos(t.tur),st=Math.sin(t.tur),f=3.97;x=bx+ct*.42+st*f;z=bz-st*.42+ct*f}else{x=bx+Math.sin(t.tur)*t.m.reach;z=bz+Math.cos(t.tur)*t.m.reach}
   if(own&&aimOK){const da=Math.atan2(aim.x-x,aim.z-z);if(Math.abs(wrap(da-t.tur))<.06&&Math.hypot(aim.x-x,aim.z-z)>2){d=da;dx=Math.sin(d);dz=Math.cos(d)}}
@@ -1488,7 +1488,10 @@ function updAlly(a,dt){if(!a.alive)return;const p=player;
   let gx,gz;if(p.alive&&allyOrder!=='attack'){const fx=Math.sin(p.h),fz=Math.cos(p.h);const bk=a.back||20,sd=a.side===undefined?16:a.side;gx=p.x-fx*bk+fz*sd;gz=p.z-fz*bk-fx*sd}
   else{/* uzbrukumā: galvenais mērķis ir ienaidnieka bāze; pa ceļam cīnās ar tankiem, ko redz */
     const tg=a.tgt&&a.tgt.alive?a.tgt:null,bd=tg?Math.hypot(tg.x-a.x,tg.z-a.z):1e9,eb=bases[1],inEB=Math.hypot(eb.x-a.x,eb.z-a.z)<BASE_R-4;
-    if(tg&&bd<120&&!inEB){const ux=(a.x-tg.x)/bd,uz=(a.z-tg.z)/bd;gx=tg.x+ux*38+a.gx*.5;gz=tg.z+uz*38+a.gz*.5}else{gx=eb.x+a.gx*.8;gz=eb.z+a.gz*.8}}
+    /* ieraugot ienaidnieku, šauj no tālienes: apstājas savā šaušanas attālumā (vieglais 60 m, vidējais 90 m, smagais 120 m), pārāk tuvu – atkāpjas */
+    const rg=a.at===MT.l?60:a.at===MT.h?120:90;
+    if(tg&&!inEB&&bd<rg*.45){const ux=(a.x-tg.x)/bd,uz=(a.z-tg.z)/bd;gx=a.x+ux*20;gz=a.z+uz*20}
+    else if(tg&&!inEB&&bd<rg+30){gx=a.x;gz=a.z}else{gx=eb.x+a.gx*.8;gz=eb.z+a.gz*.8}}
   gx=cl(gx,-ARENA+6,ARENA-6);gz=cl(gz,-ARENA+6,ARENA-6);
   const vx=gx-a.x,vz=gz-a.z,gd=Math.hypot(vx,vz)||.01;let wx=vx/gd,wz=vz/gd,mv=gd>7?1:0,nav=false;const spd=gd>40?1.15:gd>15?.8:.5;
   if(mv&&!(a.stuck>0)){const nv=navDir(a,gx,gz,dt);wx=nv[0];wz=nv[1];nav=nv[2]}
