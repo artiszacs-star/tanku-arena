@@ -365,7 +365,7 @@ function finishTerrain(id){const F=new Float32Array(HG*HG);for(const b of BUMPS[
   for(let j=Math.max(0,Math.floor(b.z-R0+WALL));j<=Math.min(HG-1,Math.ceil(b.z+R0+WALL));j++)for(let i=Math.max(0,Math.floor(b.x-R0+WALL));i<=Math.min(HG-1,Math.ceil(b.x+R0+WALL));i++){const h=bumpH(b,i-WALL,j-WALL),k=j*HG+i;if(h>F[k])F[k]=h}}
   HMAPS[id]=F}
 /* mazi pauguri vietās, kur nekas nestāv */
-function hillsIn(n,hmin,hmax,rmin,rmax,ok){for(let i=0,k=0;i<900&&k<n;i++){const x=R(-ARENA+30,ARENA-30),z=R(-ARENA+30,ARENA-30),a=R(rmin,rmax),b=R(rmin,rmax)*R(.7,1),pad=Math.max(a,b);
+function hillsIn(n,hmin,hmax,rmin,rmax,ok){for(let i=0,k=0;i<900&&k<n;i++){const x=R(-ARENA+30,ARENA-30),z=R(-ARENA+30,ARENA-30),a=R(rmin,rmax),b=R(rmin,rmax)*R(.7,1),pad=Math.max(a,b);if(inCity(x,z,pad+6)||onStreet(x,z,pad))continue;
     if(inObs(x,z,pad+2)||onBump(x,z,pad+6)||!spawns.every(([u,v])=>Math.hypot(x-u,z-v)>pad+12)||!bases.every(q=>Math.hypot(x-q.x,z-q.z)>BASE_R+pad+4))continue;
     if(trees.some(t=>Math.hypot(t.x-x,t.z-z)<pad+2)||hays.some(h=>Math.hypot(h.x-x,h.z-z)<pad+3)||fences.some(f=>Math.hypot(f.cx-x,f.cz-z)<pad+f.L/2+2))continue;
     if(ok&&!ok(x,z,pad))continue;addBump(x,z,a,b,R(hmin,hmax),R(0,Math.PI));k++}}
@@ -414,7 +414,12 @@ inst(sbox(1.4,1.4,T),stoneM,merlW);inst(sbox(1.6,1.4,1),stoneM,merlT);
 const ES5=[[-100,-(WALL-16)],[-50,-(WALL-14)],[0,-(WALL-16)],[50,-(WALL-14)],[100,-(WALL-16)]],ES10=[...ES5,[-150,-(WALL-20)],[150,-(WALL-20)],[-75,-(WALL-32)],[75,-(WALL-32)],[0,-(WALL-38)]];
 const spawns=[[0,WALL-16],[-24,WALL-18],...ES10];
 const bases=[{x:0,z:WALL-50,team:'p',prog:0,n:0},{x:0,z:-(WALL-50),team:'e',prog:0,n:0}];
-const free=(x,z,pad)=>!inObs(x,z,pad)&&!onBump(x,z,pad)&&spawns.every(([a,b])=>Math.hypot(x-a,z-b)>14)&&bases.every(b=>Math.hypot(x-b.x,z-b.z)>BASE_R+6+pad);
+/* pilsētu ielas un kvartāli (sk. buildCity) */
+let streets=[],cityR=null;const BRIDGES={2:[],5:[]};
+const onStreet=(x,z,pad=0)=>streets.some(s=>Math.abs(x-s.x)<s.hw+pad&&Math.abs(z-s.z)<s.hd+pad);
+const inCity=(x,z,pad=0)=>!!cityR&&x>cityR.x0-pad&&x<cityR.x1+pad&&z>cityR.z0-pad&&z<cityR.z1+pad;
+const onBridge=(t,L)=>L.some(b=>Math.abs(t.x-b.x)<b.hw&&Math.abs(t.z-b.z)<b.hd);
+const free=(x,z,pad)=>!inObs(x,z,pad)&&!onStreet(x,z,pad)&&!onBump(x,z,pad)&&spawns.every(([a,b])=>Math.hypot(x-a,z-b)>14)&&bases.every(b=>Math.hypot(x-b.x,z-b.z)>BASE_R+6+pad);
 const LAYOUT=[['h',0,0,13,11],['h',-90,-70,12,10],['h',95,72,12,10],['h',-96,84,11,10],
  ['c',-44,24,9,2.6],['c',44,-24,9,2.6],['c',0,-72,14,2.6],['c',0,72,14,2.6],
  ['c',-68,-48,2.6,12],['c',68,48,2.6,12],['c',-68,60,10,2.6],['c',68,-60,10,2.6],
@@ -645,23 +650,24 @@ function buildDesert(){root=desertG;obs=obsD;trees=treesD;fenceBegin(fencesD);bu
   {const posts=[],wires=[];for(let s=0;s<4;s++){const hz=s<2,sg=s%2?1:-1;for(let a=-WALL+6;a<WALL-6;a+=6){if(Math.random()<.2)continue;const x=hz?a:sg*(WALL-4),z=hz?sg*(WALL-4):a;posts.push([x,1.2,z,R(-.1,.1),.12,2.4,.12])}
       for(let a=-WALL+6;a<WALL-36;a+=60){if(Math.random()<.35)continue;for(const y of[1,1.9]){const c=a+27;wires.push([hz?c:sg*(WALL-4),y,hz?sg*(WALL-4):c,hz?0:Math.PI/2,54,.03,.03])}}}
     inst(unit,darkM,posts);inst(unit,darkM,wires)}
-  /* fixed big structures */
-  for(let n=0,i=0;i<500&&n<16;i++){const x=R(-ARENA+20,ARENA-20),z=R(-ARENA+20,ARENA-20),a=Math.random()<.5?0:Math.PI/2,L=R(16,40),x2=x+Math.sin(a)*L,z2=z+Math.cos(a)*L;
-    if(!free(x,z,2)||!free(x2,z2,2)||!free((x+x2)/2,(z+z2)/2,2))continue;fenceLine([[x,z],[x2,z2]],'chain');n++}
-  hangar(0,0,34,10,true,false);hangar(-62,34,30,9,false,true);hangar(62,-34,28,9,false,false);hangar(-120,-64,30,9,true,true);hangar(122,70,30,9,true,false);
-  hangar(-44,-132,26,8,true,false);hangar(52,140,26,8,true,true);hangar(150,-150,28,9,false,true);hangar(-150,150,28,9,false,false);
-  warehouse(-100,118,22,14);warehouse(112,-104,20,14);warehouse(28,72,18,12);warehouse(-30,-70,18,12);
-  fuelTank(-150,40,0);fuelTank(-142,40,0);fuelTank(155,-86,1);waterTower(92,-128);waterTower(-96,98);
+  /* pilsēta tuksnesī: māla mājas ar plakaniem jumtiem, smilšu ielas, tirgus laukums ar ūdenstorni; angāri pie skrejceļa */
+  const adobe=(wall,frame)=>new THREE.MeshStandardMaterial({map:facadeTex({wall,frame,ww:60,wy:80,wh:96,lintel:'rgba(90,60,30,.45)',glass:'#15110c',glass2:'#2c2418'}),roughness:1});
+  const flatRoofD=new THREE.MeshStandardMaterial({map:pavTex('#a88b60',()=>{}),roughness:1});
+  const SD=[{wall:adobe('#c9a678','#5a3e26'),roofM:flatRoofD,roof:'flat',fl:[1,2],box:1},{wall:adobe('#d8c7a4','#3f5a6a'),roofM:flatRoofD,roof:'flat',fl:[1,3],box:1},{wall:adobe('#b88a5e','#5a3e26'),roofM:flatRoofD,roof:'flat',fl:[2,3],box:1}];
+  const CT=buildCity({id:1,x0:-148,x1:215,z0:-172,z1:172,vx:[[-90,14],[0,20],[75,16],[150,14]],hz:[[-120,14],[-60,14],[0,18],[60,14],[120,14]],styles:SD,
+    streetM:new THREE.MeshStandardMaterial({map:dirtRoadT(),roughness:1}),walkM:new THREE.MeshStandardMaterial({map:slabT('#a89070'),roughness:1}),plaza:{x:40,z:30,fn:(x,z)=>waterTower(x,z)}});
+  hangar(-163,-110,30,9,false,false);hangar(-163,-40,28,9,false,true);hangar(-163,40,30,9,false,false);hangar(-163,115,28,8,false,true);
+  fuelTank(-215,-176,0);fuelTank(-207,-176,0);waterTower(-212,182);
   /* dunes, containers, wrecks, rocks, tank traps */
   const rnd=(want,pad,fn)=>{for(let i=0,n=0;i<900&&n<want;i++){const x=R(-ARENA+22,ARENA-22),z=R(-ARENA+22,ARENA-22);if(!free(x,z,pad))continue;fn(x,z);n++}};
-  rnd(24,34,(x,z)=>{if(Math.abs(x+188)<52)return;addBump(x,z,R(22,34),R(14,20),R(3.8,6.4),R(0,Math.PI))});finishTerrain(1);
-  rnd(22,9,(x,z)=>container(x,z,Math.floor(R(0,2)),Math.random()<.3?2:1));
-  rnd(10,8,(x,z)=>truck(x,z,R(0,6.28)));
-  rnd(30,8,(x,z)=>{const w=R(4,8),d=R(4,8),m=mesh(rockGeo(),rockMD,x,.9,z);m.scale.set(w*.6,R(2,3.2),d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3.2})});
-  rnd(20,6,(x,z)=>place('x',x,z));
+  rnd2(14,30,(x,z)=>addBump(x,z,R(22,34),R(14,20),R(3.8,6.4),R(0,Math.PI)),(x,z)=>Math.abs(x+188)>52&&!inCity(x,z,26));finishTerrain(1);
+  rnd(14,9,(x,z)=>container(x,z,Math.floor(R(0,2)),Math.random()<.3?2:1));
+  rnd(8,8,(x,z)=>truck(x,z,R(0,6.28)));
+  rnd2(16,8,(x,z)=>{const w=R(4,8),d=R(4,8),m=mesh(rockGeo(),rockMD,x,.9,z);m.scale.set(w*.6,R(2,3.2),d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3.2})},(x,z)=>!inCity(x,z,4));
+  rnd(12,6,(x,z)=>place('x',x,z));
   /* dry acacias that can be knocked down, dry shrubs, craters */
   const itrD={trunk:[],crown:[]},bushD=[],DRY=[0x7d7a4a,0x8a7d52,0x6b6a3e,0x95834f];
-  rnd(55,5,(x,z)=>{const s=R(.85,1.3),ry=R(0,6),t={x,z,ry,ang:0,av:0,dx:0,dz:1,falling:false,parts:[]};
+  rnd(40,5,(x,z)=>{const s=R(.85,1.3),ry=R(0,6),t={x,z,ry,ang:0,av:0,dx:0,dz:1,falling:false,parts:[]};
     t.parts.push(['trunk',itrD.trunk.length,0,.9*s,3.8*s,.9*s]);itrD.trunk.push([x,0,z,ry,.9*s,3.8*s,.9*s]);
     const cw=R(3,4.2)*s;t.parts.push(['crown',itrD.crown.length,4*s,cw,.9*s,cw]);itrD.crown.push([x,4*s,z,ry,cw,.9*s,cw]);
     t.o={x,z,hw:.9,hd:.9,sr:.5,k:'tree',tree:t};obs.push(t.o);trees.push(t)});
@@ -669,7 +675,7 @@ function buildDesert(){root=desertG;obs=obsD;trees=treesD;fenceBegin(fencesD);bu
   const ITD={trunk:inst(trunkG,M(0x5a4632),itrD.trunk),crown:inst(new THREE.IcosahedronGeometry(1,0),fol,itrD.crown,DRY)};
   for(const t of treesD)t.IT=ITD;inst(new THREE.IcosahedronGeometry(1,0),fol,bushD,DRY);
   for(let i=0;i<110;i++){const x=R(-ARENA+4,ARENA-4),z=R(-ARENA+4,ARENA-4);if(!inObs(x,z,3))crater(x,z,R(1.5,3.8))}
-  fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
+  cityDone();fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
 /* ---------- shared builders for the Poland and Russia maps ---------- */
 const tex=(S,draw,rep)=>{const t=canvasTex(S,draw);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(rep)t.repeat.set(rep,rep);t.anisotropy=gTex.anisotropy;return t};
 const brickT=tex(256,g=>{g.fillStyle='#6e5a4a';g.fillRect(0,0,256,256);for(let r=0;r<16;r++){let x=r%2?-16:0;while(x<256){const v=R(-18,18)|0;g.fillStyle=`rgb(${150+v},${68+v/2},${48+v/3})`;g.fillRect(x+1,r*16+1,30,14);x+=32}}
@@ -737,29 +743,26 @@ function buildPoland(){root=polandG;obs=obsP;trees=treesP;hays=haysP;fenceBegin(
   groundOf(tex(512,g=>{g.fillStyle='#55703a';g.fillRect(0,0,512,512);for(let i=0;i<30;i++){const x=R(0,512),y=R(0,512),r=R(40,110);for(const ox of[-512,0,512])for(const oy of[-512,0,512]){const gr=g.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);gr.addColorStop(0,Math.random()<.5?'rgba(110,140,60,.45)':'rgba(60,80,35,.45)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x+ox-r,y+oy-r,2*r,2*r)}}
     for(let i=0;i<16000;i++){const t=Math.random();g.fillStyle=t<.4?'rgba(40,60,25,.5)':t<.8?'rgba(140,170,80,.35)':'rgba(220,210,120,.4)';g.fillRect(R(0,512),R(0,512),R(1,3),R(1,3))}},106));
   hillsOf(0x5d7a45,[40,70]);fenceRing(plankM);
-  const field=(c1,c2,lines)=>tex(256,g=>{g.fillStyle=c1;g.fillRect(0,0,256,256);for(let y=0;y<256;y+=lines){g.fillStyle=c2;g.fillRect(0,y,256,lines/2)}for(let i=0;i<5000;i++){g.fillStyle='rgba(0,0,0,.08)';g.fillRect(R(0,256),R(0,256),2,2)}},0);
-  const FT=[field('#c9a64e','#b08e3c',6),field('#6a5238','#57412c',8),field('#d8c43a','#c2ae2a',6),field('#7f9a4a','#6f8a3e',10)];
-  for(let i=0;i<14;i++){const t=FT[i%4].clone();t.needsUpdate=true;const w=R(50,95),d=R(40,75);t.repeat.set(w/14,d/14);decal(R(-ARENA+40,ARENA-40),R(-ARENA+40,ARENA-40),w,d,Math.floor(R(0,2))*Math.PI/2,t,.02+i*.001)}
-  const roadT=tex(256,g=>{g.fillStyle='#7d6a4e';g.fillRect(0,0,256,256);g.fillStyle='rgba(60,48,32,.6)';g.fillRect(60,0,30,256);g.fillRect(166,0,30,256);for(let i=0;i<3000;i++){g.fillStyle='rgba(30,22,12,.15)';g.fillRect(R(0,256),R(0,256),3,3)}},0);
-  {const t=roadT.clone();t.needsUpdate=true;t.repeat.set(1,60);decal(-20,0,9,WALL*2,0,t,.04);const t2=roadT.clone();t2.needsUpdate=true;t2.repeat.set(1,60);decal(0,70,9,WALL*2,Math.PI/2,t2,.045)}
   {const pts=[],idx=[],uvA=[];let k=0;for(let x=-WALL-60;x<=WALL+60;x+=4){const z=rzPL(x);pts.push(x,.06,z-7,x,.06,z+7);uvA.push(x/14,0,x/14,1);if(k)idx.push(2*k-2,2*k-1,2*k,2*k-1,2*k+1,2*k);k++}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));g.setIndex(idx);g.computeVertexNormals();
     const w=new THREE.Mesh(g,waterM);w.receiveShadow=true;root.add(w);
     const bk=[];k=0;const bi=[];for(let x=-WALL-60;x<=WALL+60;x+=4){const z=rzPL(x);bk.push(x,.035,z-10,x,.035,z+10);if(k)bi.push(2*k-2,2*k-1,2*k,2*k-1,2*k+1,2*k);k++}
     const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(bk,3));g2.setIndex(bi);g2.computeVertexNormals();const bm=new THREE.Mesh(g2,M(0x4a4430,{roughness:1}));bm.receiveShadow=true;root.add(bm)}
-  hillsIn(11,1.3,2.6,13,22,(x,z,pad)=>Math.abs(z-rzPL(x))>pad+14&&Math.abs(x+20)>pad+8&&Math.abs(z-70)>pad+8);finishTerrain(2);
-  for(const bx of[-110,-20,130]){const z=rzPL(bx),g=new THREE.Group();g.position.set(bx,0,z);root.add(g);pb(g,plankM,6,.3,22,0,.9,0);for(const s of[-1,1]){pb(g,plankM,.2,.9,22,s*2.9,1.5,0);for(let i=-2;i<=2;i++)pb(g,trackM,.4,1.2,.4,s*2.6,.3,i*4.5)}}
-  churchPL(0,40);
-  const HP=[[-40,20,1],[-38,62,1],[30,10,1],[34,64,0],[-60,40,0],[58,40,1],[-12,92,1],[22,96,0],[120,120,1],[140,96,0],[104,92,1],[-130,110,0],[-150,84,1],[-112,138,1],[90,-110,1],[120,-90,0],[-90,-120,1],[-120,-96,0],[-60,-150,1],[160,-40,1]];
-  for(const[x,z,b]of HP)if(free(x,z,6)){const w=R(7,10),d=R(6,8),ry=Math.random()<.5?0:Math.PI/2;house(x,z,w,d,b?brickM:plasterM,Math.random()<.75?tileM:darkRoofM,ry,Math.random()<.25);if(Math.random()<.8)yard(x,z,w,d,ry,'wood')}
-  rnd2(8,10,(x,z)=>house(x,z,R(10,14),R(8,10),plankM,darkRoofM,Math.random()<.5?0:Math.PI/2,Math.random()<.3,4.5),(x,z)=>Math.abs(z-rzPL(x))>16);
-  rnd2(40,4,(x,z)=>hayBale(x,z),(x,z)=>Math.abs(z-rzPL(x))>12);rnd2(14,6,(x,z)=>haystack(x,z),(x,z)=>Math.abs(z-rzPL(x))>14);
-  rnd2(16,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),rockM,x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})},(x,z)=>Math.abs(z-rzPL(x))>12);
+  /* poļu pilsēta: ķieģeļu un krāsainu fasāžu nami ar dakstiņu jumtiem, bruģētas ielas, tilti pār upi un baznīca laukumā */
+  const PF=(wall,o)=>new THREE.MeshStandardMaterial({map:facadeTex(Object.assign({wall,frame:'#ece6da',sill:'#d8d0c0',lintel:'rgba(255,255,255,.25)'},o)),roughness:.92});
+  const SP=[{wall:PF('#9a4a34',{brick:1}),roofM:tileM,roof:'gable',fl:[2,4],chim:1,pitch:.9},{wall:PF('#e2cd8c'),roofM:tileM,roof:'gable',fl:[2,4],pitch:.9},{wall:PF('#d9a99a'),roofM:tileM,roof:'gable',fl:[3,4],pitch:.9},
+    {wall:PF('#c9d2c0'),roofM:darkRoofM,roof:'hip',fl:[3,5],pitch:.6},{wall:PF('#8e8a80',{balcony:'#3a3a3a'}),roofM:darkRoofM,roof:'flat',fl:[4,5],box:1}];
+  const CT=buildCity({id:2,x0:-215,x1:215,z0:-172,z1:172,vx:[[-150,14],[-75,16],[0,22],[75,16],[150,14]],hz:[[-125,16],[45,18],[105,16]],styles:SP,
+    streetM:new THREE.MeshStandardMaterial({map:cobbleT('#6a6258'),roughness:.95}),walkM:new THREE.MeshStandardMaterial({map:slabT('#8f8a80'),roughness:1}),
+    skip:(x,z,r)=>Math.abs(z-rzPL(x))<r+12,river:(x,z)=>Math.abs(z-rzPL(x))<11,plaza:{x:40,z:75,fn:(x,z)=>churchPL(x,z+3)},
+    small:(x,z)=>house(x,z,R(6.5,8),R(5.5,7),Math.random()<.5?brickM:plasterM,tileM,Math.random()<.5?0:Math.PI/2,Math.random()<.2),smallP:.5,treeType:'birch'});
+  hillsIn(11,1.3,2.6,13,22,(x,z,pad)=>Math.abs(z-rzPL(x))>pad+14);finishTerrain(2);
+  rnd2(24,4,(x,z)=>hayBale(x,z),(x,z)=>Math.abs(z-rzPL(x))>12&&!inCity(x,z,3));rnd2(8,6,(x,z)=>haystack(x,z),(x,z)=>Math.abs(z-rzPL(x))>14&&!inCity(x,z,4));
+  rnd2(10,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),rockM,x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})},(x,z)=>Math.abs(z-rzPL(x))>12&&!inCity(x,z,4));
   rnd2(14,6,(x,z)=>place('x',x,z),(x,z)=>Math.abs(z-rzPL(x))>12);
-  {const n=mesh(new THREE.CylinderGeometry(.12,.15,9,8),plankM,-48,4.5,48);mesh(new THREE.CylinderGeometry(1,.7,.6,12),strawM,-48,9.2,48)}
-  plantAll(forestList(250,1400,['pine','pine','birch','birch','oak']).map(t=>(t[4]&&Math.abs(t[1]-rzPL(t[0]))<10)?null:t).filter(Boolean));
+  plantAll(forestList(140,1400,['pine','pine','birch','birch','oak']).map(t=>(t[4]&&Math.abs(t[1]-rzPL(t[0]))<10)?null:t).filter(Boolean).concat(CT.trees));
   for(let i=0;i<60;i++){const x=R(-ARENA+4,ARENA-4),z=R(-ARENA+4,ARENA-4);if(!inObs(x,z,3)&&Math.abs(z-rzPL(x))>10)crater(x,z,R(1.5,3.2))}
-  fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
+  cityDone();fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
 function churchPL(x,z){const g=new THREE.Group();g.position.set(x,0,z);root.add(g);
   mesh(uvs(new THREE.BoxGeometry(11,9,22),7,3),brickM,0,4.5,0,g);mesh(roofGeo(12,23,6.5),tileM,0,9,0,g);
   mesh(uvs(new THREE.BoxGeometry(6.5,24,6.5),2,8),brickM,0,12,-14,g);const sp=mesh(new THREE.ConeGeometry(4.7,14,4),greenRoofM,0,31,-14,g);sp.rotation.y=Math.PI/4;
@@ -778,25 +781,27 @@ function buildRussia(){root=russiaG;obs=obsR;trees=treesR;hays=haysR;fenceBegin(
   const fallT=tex(512,fallDraw,106);groundOf(fallT);hillsOf(0x5f6040,[40,75]);fenceRing(plankM);
   const moundM=new THREE.MeshStandardMaterial({map:(()=>{const t=fallT.clone();t.needsUpdate=true;t.repeat.set(3,3);return t})(),roughness:1});
   const mg=[moundGeo(0),moundGeo(1.7),moundGeo(3.4)];
-  rnd2(18,26,(x,z)=>addBump(x,z,R(15,24),R(10,16),R(1.8,3.4),R(0,Math.PI)),(x,z)=>Math.abs(z+95)>36&&Math.hypot(x-120,z-40)>78&&Math.hypot(x+10,z-30)>42);finishTerrain(3);
-  {const pond=new THREE.Mesh(new THREE.CircleGeometry(1,40),waterM);pond.rotation.x=-Math.PI/2;pond.scale.set(42,26,1);pond.position.set(120,.05,40);pond.receiveShadow=true;root.add(pond);
-    const bank=new THREE.Mesh(new THREE.CircleGeometry(1,40),M(0x3e3424,{roughness:1}));bank.rotation.x=-Math.PI/2;bank.scale.set(47,31,1);bank.position.set(120,.03,40);root.add(bank);
-    const pud=tex(128,g=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(48,52,50,.95)');gr.addColorStop(.6,'rgba(62,50,34,.85)');gr.addColorStop(1,'rgba(62,50,34,0)');g.fillStyle=gr;g.fillRect(0,0,128,128)},0);
+  /* krievu pilsēta: pelēki paneļu nami, veci apmesti nami, asfalts, dzelzceļš un baznīca ar sīpolu kupoliem laukumā */
+  const RF=(wall,o)=>new THREE.MeshStandardMaterial({map:facadeTex(Object.assign({wall},o)),roughness:.92});
+  const SR=[{wall:RF('#a7a39b',{panel:1,frame:'#d8d4cc',ww:96,balcony:'#56524c'}),roofM:darkRoofM,roof:'flat',fl:[4,5],box:1},{wall:RF('#b9b2a4',{panel:1,frame:'#e0dcd2',ww:96}),roofM:darkRoofM,roof:'flat',fl:[5,5],box:1},
+    {wall:RF('#d6c28e',{frame:'#f0ebe0',sill:'#e8e0d0',lintel:'rgba(255,255,255,.3)'}),roofM:greenRoofM,roof:'hip',fl:[2,3],pitch:.55},{wall:RF('#c98f74',{frame:'#f0ebe0',sill:'#e8e0d0'}),roofM:darkRoofM,roof:'gable',fl:[2,3],pitch:.6}];
+  const CT=buildCity({id:3,x0:-215,x1:215,z0:-172,z1:172,vx:[[-150,14],[-75,18],[0,24],[75,18],[150,14]],hz:[[-135,16],[-45,16],[35,20],[105,16]],styles:SR,
+    streetM:new THREE.MeshStandardMaterial({map:asphaltT(),roughness:.9}),walkM:new THREE.MeshStandardMaterial({map:slabT('#7d7a74'),roughness:1}),
+    skip:(x,z,r)=>Math.abs(z+95)<r+6,plaza:{x:-40,z:-5,fn:(x,z)=>churchRU(x,z+2)},
+    small:(x,z)=>house(x,z,R(6.5,8),R(6,7),logM,Math.random()<.5?darkRoofM:greenRoofM,Math.random()<.5?0:Math.PI/2,Math.random()<.2,3,false,true),smallP:.35,treeType:'gold'});
+  rnd2(10,26,(x,z)=>addBump(x,z,R(15,24),R(10,16),R(1.8,3.4),R(0,Math.PI)),(x,z)=>Math.abs(z+95)>36&&!inCity(x,z,24));finishTerrain(3);
+  {const pud=tex(128,g=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(48,52,50,.95)');gr.addColorStop(.6,'rgba(62,50,34,.85)');gr.addColorStop(1,'rgba(62,50,34,0)');g.fillStyle=gr;g.fillRect(0,0,128,128)},0);
     const pm=new THREE.MeshStandardMaterial({map:pud,transparent:true,depthWrite:false,roughness:.25,metalness:.2});for(let i=0;i<45;i++){const m=new THREE.Mesh(new THREE.CircleGeometry(1,16),pm);m.rotation.set(-Math.PI/2,0,R(0,6));m.position.set(R(-ARENA,ARENA),.035,R(-ARENA,ARENA));m.scale.set(R(2,7),R(1.5,4),1);m.receiveShadow=true;root.add(m)}}
   const railZ=-95;{const bed=new THREE.Mesh(new THREE.PlaneGeometry(WALL*2,5),M(0x5f5a54,{roughness:1}));bed.rotation.x=-Math.PI/2;bed.position.set(0,.05,railZ);bed.receiveShadow=true;root.add(bed);
     const sl=[];for(let x=-WALL;x<WALL;x+=1.1)sl.push([x,.12,railZ,Math.PI/2,2.6,.14,.24]);inst(unitB,trackM,sl);for(const s of[-1,1])pb(root,metalM,WALL*2,.16,.1,0,.27,railZ+s*.75);
-    const cars=[0xd4b04a,0x5a2c22,0x3b4a3a,0x6b3a2a];let x=-WALL+20;while(x<WALL-20){if(Math.random()<.35){x+=R(15,40);continue}const len=Math.random()<.3?12:14,g=new THREE.Group();g.position.set(x+len/2,0,railZ);root.add(g);
+    const cars=[0xd4b04a,0x5a2c22,0x3b4a3a,0x6b3a2a];let x=-WALL+20;while(x<WALL-20){if(streets.some(s=>s.v&&x<s.x+s.hw+3&&x+15>s.x-s.hw-3)){x+=3;continue}if(Math.random()<.35){x+=R(15,40);continue}const len=Math.random()<.3?12:14,g=new THREE.Group();g.position.set(x+len/2,0,railZ);root.add(g);
       if(len===12){mesh(new THREE.CylinderGeometry(1.6,1.6,11,18).rotateZ(Math.PI/2),M(0x2a2a28,{metalness:.5,roughness:.5}),0,2.6,0,g)}else{pb(g,new THREE.MeshStandardMaterial({map:plankT,color:cars[Math.floor(Math.random()*4)],roughness:.9}),len,3.2,3,0,2.6,0);pb(g,darkRoofM,len+.2,.2,3.2,0,4.3,0)}
       pb(g,trackM,len,.5,2.4,0,1,0);for(const s of[-1,1])pb(g,metalM,2.4,.8,2.6,s*(len/2-2),.6,0);obs.push({x:x+len/2,z:railZ,hw:len/2+.2,hd:1.7,y0:.75,h:4.4});for(const s of[-1,1])obs.push({x:x+len/2+s*(len/2-2),z:railZ,hw:1.25,hd:1.35,h:1.05,sub:1});x+=len+1.2}}
-  churchRU(-10,30);
-  const IZ=[[40,20],[46,54],[-50,10],[-56,52],[20,90],[-24,96],[64,96],[-80,80],[-120,30],[150,120],[130,150],[-150,140],[-100,-150],[60,-150],[100,-40],[-160,-40],[170,-150],[-30,-40]];
-  for(const[x,z]of IZ)if(free(x,z,6)){const w=R(6.5,8),d=R(6,7),ry=Math.random()<.5?0:Math.PI/2;house(x,z,w,d,logM,Math.random()<.5?darkRoofM:greenRoofM,ry,Math.random()<.2,3,false,true);if(Math.random()<.85)yard(x,z,w,d,ry,'wood')}
-  for(const[x,z,r]of[[90,-20,0],[-110,-60,1],[150,40,0],[-170,60,1]])if(free(x,z,22))panelBlock(x,z,r,Math.random()<.5);
-  rnd2(14,6,(x,z)=>place('x',x,z));rnd2(12,6,(x,z)=>haystack(x,z));rnd2(18,4,(x,z)=>hayBale(x,z));
-  rnd2(12,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),M(0x6e6e70,{flatShading:true,roughness:1}),x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})});
-  plantAll(forestList(260,1400,['fir','fir','gold','gold','bare']));
+  rnd2(12,6,(x,z)=>place('x',x,z));rnd2(6,6,(x,z)=>haystack(x,z),(x,z)=>!inCity(x,z,4));rnd2(10,4,(x,z)=>hayBale(x,z),(x,z)=>!inCity(x,z,3));
+  rnd2(8,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),M(0x6e6e70,{flatShading:true,roughness:1}),x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})},(x,z)=>!inCity(x,z,4));
+  plantAll(forestList(150,1400,['fir','fir','gold','gold','bare']).concat(CT.trees));
   for(let i=0;i<60;i++){const x=R(-ARENA+4,ARENA-4),z=R(-ARENA+4,ARENA-4);if(!inObs(x,z,3))crater(x,z,R(1.5,3.2))}
-  fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
+  cityDone();fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
 function updSnow(dt,t){if(!snowFall||mapId!==3)return;const{pos,seed,N}=snowFall,cx=camera.position.x,cz=camera.position.z;
   for(let i=0;i<N;i++){let x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];y-=seed[i*2]*dt;x+=Math.sin(t*.7+seed[i*2+1])*.6*dt+.8*dt;if(y<0)y+=32;
     x=cx+((x-cx+45)%90+90)%90-45;z=cz+((z-cz+45)%90+90)%90-45;pos[i*3]=x;pos[i*3+1]=y;pos[i*3+2]=z}
@@ -847,19 +852,23 @@ function chateauFR(x,z){const g=new THREE.Group();g.position.set(x,0,z);root.add
   for(let i=0;i<10;i++)mesh(rockGeo(),rubble,R(-S+4,S-4),.35,R(-S+4,S-4),g).scale.set(R(.6,1.6),R(.4,.9),R(.6,1.6))}
 function buildFrance(){root=franceG;obs=obsFR;trees=treesFR;hays=haysFR;fenceBegin(fencesFR);bumps=BUMPS[4];for(const b of bases)obs.push({x:b.x,z:b.z,hw:1.2,hd:1.2,sr:.4});
   groundOf(grassTex('#5a7a3a',['rgba(110,150,60,.45)','rgba(55,85,32,.45)','rgba(150,160,70,.35)']));hillsOf(0x6a8a4e,[40,70]);fenceRing(plankM);
-  fieldsOf([fieldTex('#c9a64e','#b08e3c',6),fieldTex('#8f76c2','#6b55a0',8),fieldTex('#d8c43a','#c2ae2a',6),fieldTex('#7f9a4a','#6f8a3e',10),fieldTex('#6a5238','#57412c',8),fieldTex('#9a80c8','#7a62aa',8)],16);
+  /* franču pilsēta: kaļķakmens nami ar šīfera mansarda jumtiem, balkoni un slēģi, bruģis un baznīca laukumā */
+  const FF=(wall,o)=>new THREE.MeshStandardMaterial({map:facadeTex(Object.assign({wall,frame:'#f2eee4',sill:'#e6dfcf'},o)),roughness:.9});
+  const SF=[{wall:FF('#d9ccad',{balcony:'#2e3236',lintel:'rgba(255,250,235,.35)'}),roofM:slateM,roof:'hip',fl:[3,5],pitch:1.1,maxRh:6,chim:1},{wall:FF('#e3d8bf',{shutter:'#4f7a8c'}),roofM:slateM,roof:'hip',fl:[2,4],pitch:1,chim:1},
+    {wall:FF('#cbb994',{shutter:'#5d7a4a'}),roofM:tileM,roof:'gable',fl:[2,3],pitch:.7},{wall:FF('#efe6d2',{balcony:'#2e3236',band:'rgba(200,190,170,.6)'}),roofM:slateM,roof:'hip',fl:[4,5],pitch:1.1,maxRh:6}];
+  const CT=buildCity({id:4,x0:-215,x1:215,z0:-172,z1:172,vx:[[-150,14],[-75,16],[0,22],[75,16],[150,14]],hz:[[-120,16],[-60,16],[0,20],[60,16],[120,16]],styles:SF,
+    streetM:new THREE.MeshStandardMaterial({map:cobbleT('#7a7266'),roughness:.95}),walkM:new THREE.MeshStandardMaterial({map:slabT('#a39c8e'),roughness:1}),plaza:{x:-40,z:30,fn:(x,z)=>churchFR(x,z+3)},
+    small:(x,z)=>house(x,z,R(7,9),R(6,7.5),Math.random()<.7?limeM:plasterM,Math.random()<.6?slateM:tileM,Math.random()<.5?0:Math.PI/2,Math.random()<.2,3.6,false,true),smallP:.4,treeType:'oak'});
   hillsIn(12,1.3,2.8,13,22);finishTerrain(4);
-  rnd2(1,24,(x,z)=>churchFR(x,z));rnd2(1,26,(x,z)=>chateauFR(x,z));
-  rnd2(16,9,(x,z)=>{const w=R(7,10),d=R(6,8),ry=Math.random()<.5?0:Math.PI/2;house(x,z,w,d,Math.random()<.8?limeM:plasterM,Math.random()<.55?slateM:tileM,ry,Math.random()<.2,3.6,false,true);if(Math.random()<.5)yard(x,z,w,d,ry,'wood')});
-  rnd2(5,11,(x,z)=>house(x,z,R(11,14),R(8,10),Math.random()<.5?limeM:plankM,tileM,Math.random()<.5?0:Math.PI/2,Math.random()<.25,4.5));
-  linesOf(16,'hedge',30,90);
-  const orch=[];rnd2(5,20,(x,z)=>{for(let i=-2;i<=2;i++)for(let k=-2;k<=1;k++){const px=x+i*7+R(-.6,.6),pz=z+k*7+R(-.6,.6);if(free(px,pz,2.5))orch.push([px,pz,R(.5,.62),'oak',true])}});
-  rnd2(30,4,(x,z)=>hayBale(x,z));rnd2(8,6,(x,z)=>haystack(x,z));
-  rnd2(10,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),rockM,x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})});
+  rnd2(1,26,(x,z)=>chateauFR(x,z),(x,z)=>!inCity(x,z,26));
+  linesOf(10,'hedge',25,60,(x,z)=>!inCity(x,z,4));
+  const orch=[];rnd2(3,20,(x,z)=>{for(let i=-2;i<=2;i++)for(let k=-2;k<=1;k++){const px=x+i*7+R(-.6,.6),pz=z+k*7+R(-.6,.6);if(free(px,pz,2.5))orch.push([px,pz,R(.5,.62),'oak',true])}},(x,z)=>!inCity(x,z,22));
+  rnd2(14,4,(x,z)=>hayBale(x,z),(x,z)=>!inCity(x,z,3));rnd2(5,6,(x,z)=>haystack(x,z),(x,z)=>!inCity(x,z,4));
+  rnd2(6,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),rockM,x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})},(x,z)=>!inCity(x,z,4));
   rnd2(10,6,(x,z)=>place('x',x,z));
-  plantAll(forestList(150,1300,['oak','oak','birch','pine']).concat(orch));
+  plantAll(forestList(90,1300,['oak','oak','birch','pine']).concat(orch,CT.trees));
   for(let i=0;i<40;i++){const x=R(-ARENA+4,ARENA-4),z=R(-ARENA+4,ARENA-4);if(!inObs(x,z,3))crater(x,z,R(1.5,3.2))}
-  fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
+  cityDone();fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
 
 /* ---------- Anglija: zaļi uzkalni, akmens mūrīši, salmu jumtu mājiņas, sarkanas telefona būdiņas, baznīca ar torni un upe ar akmens tiltiem ---------- */
 const englandG=new THREE.Group();englandG.visible=false;scene.add(englandG);const obsEN=[],treesEN=[],fencesEN=[],haysEN=[];
@@ -881,24 +890,105 @@ function churchEN(x,z){const g=new THREE.Group();g.position.set(x,0,z);root.add(
 function buildEngland(){root=englandG;obs=obsEN;trees=treesEN;hays=haysEN;fenceBegin(fencesEN);bumps=BUMPS[5];for(const b of bases)obs.push({x:b.x,z:b.z,hw:1.2,hd:1.2,sr:.4});
   const okR=(x,z)=>Math.abs(x-rxEN(z))>14;
   groundOf(grassTex('#4f7a34',['rgba(100,150,55,.45)','rgba(45,80,28,.45)','rgba(120,160,70,.35)']));hillsOf(0x5f8048,[50,90]);fenceRing(plankM);
-  fieldsOf([fieldTex('#5f8a3a','#557e34',10),fieldTex('#e6d43a','#d4c02a',6),fieldTex('#6f9a44','#62903c',12),fieldTex('#7a6a48','#665838',8)],12);
   {const pts=[],idx=[],uvA=[];let k=0;for(let z=-WALL-60;z<=WALL+60;z+=4){const x=rxEN(z);pts.push(x-7,.06,z,x+7,.06,z);uvA.push(0,z/14,1,z/14);if(k)idx.push(2*k-2,2*k,2*k-1,2*k-1,2*k,2*k+1);k++}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvA,2));g.setIndex(idx);g.computeVertexNormals();
     const w=new THREE.Mesh(g,waterM);w.receiveShadow=true;root.add(w);
     const bk=[],bi=[];k=0;for(let z=-WALL-60;z<=WALL+60;z+=4){const x=rxEN(z);bk.push(x-10,.035,z,x+10,.035,z);if(k)bi.push(2*k-2,2*k,2*k-1,2*k-1,2*k,2*k+1);k++}
     const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(bk,3));g2.setIndex(bi);g2.computeVertexNormals();const bm=new THREE.Mesh(g2,M(0x4a5030,{roughness:1}));bm.receiveShadow=true;root.add(bm)}
+  /* angļu pilsēta: sarkano ķieģeļu rindu nami ar dūmeņiem, asfalts, akmens tilti pār upi un baznīca laukumā */
+  const EF=(wall,o)=>new THREE.MeshStandardMaterial({map:facadeTex(Object.assign({wall,frame:'#f4f1ea',sill:'#e8e4dc'},o)),roughness:.92});
+  const SE=[{wall:EF('#8c4632',{brick:1,lintel:'rgba(235,225,205,.5)'}),roofM:darkRoofM,roof:'gable',fl:[2,3],chim:1,pitch:.7},{wall:EF('#7a3e2e',{brick:1}),roofM:darkRoofM,roof:'gable',fl:[2,3],chim:1,pitch:.7},
+    {wall:EF('#ece6d8'),roofM:darkRoofM,roof:'hip',fl:[2,3],chim:1,pitch:.6},{wall:EF('#9a5a3e',{brick:1,ww:96}),roofM:slateM,roof:'gable',fl:[3,4],chim:1,pitch:.6}];
+  const CT=buildCity({id:5,x0:-215,x1:215,z0:-172,z1:172,vx:[[-150,14],[-75,16],[0,22],[160,16]],hz:[[-120,16],[-60,16],[0,20],[60,16],[120,16]],styles:SE,
+    streetM:new THREE.MeshStandardMaterial({map:asphaltT(),roughness:.9}),walkM:new THREE.MeshStandardMaterial({map:slabT('#8a8782'),roughness:1}),
+    skip:(x,z,r)=>Math.abs(x-rxEN(z))<r+12,river:(x,z)=>Math.abs(x-rxEN(z))<11,bridgeM:stoneD,plaza:{x:-40,z:30,fn:(x,z)=>churchEN(x,z+3)},
+    small:(x,z)=>house(x,z,R(6.5,8.5),R(5.5,7),Math.random()<.5?brickM:whitewashM,thatchM,Math.random()<.5?0:Math.PI/2,Math.random()<.15,3.2,false,true),smallP:.45,treeType:'oak'});
   hillsIn(15,1.5,3.2,14,26,(x,z,pad)=>Math.abs(x-rxEN(z))>pad+14);finishTerrain(5);
-  for(const bz of[-120,0,110]){const g=new THREE.Group();g.position.set(rxEN(bz),0,bz);g.rotation.y=Math.PI/2;root.add(g);pb(g,stoneD,6,.4,22,0,.9,0);for(const sd of[-1,1]){pb(g,stoneD,.45,1.1,22,sd*2.9,1.6,0);for(let i=-2;i<=2;i++)pb(g,stoneD,.6,1.2,.6,sd*2.6,.3,i*4.5)}}
-  rnd2(1,22,(x,z)=>churchEN(x,z),okR);
-  rnd2(16,9,(x,z)=>{const w=R(6.5,9),d=R(5.5,7),ry=Math.random()<.5?0:Math.PI/2;house(x,z,w,d,Math.random()<.5?brickM:whitewashM,thatchM,ry,Math.random()<.15,3.2,false,true);if(Math.random()<.45)yard(x,z,w,d,ry,'wood')},okR);
-  rnd2(1,12,(x,z)=>house(x,z,13,9,brickM,darkRoofM,0,false,4.2,false,true),okR);
   rnd2(3,4,(x,z)=>phoneBox(x,z),okR);
-  linesOf(18,'stone',30,100,(x,z)=>Math.abs(x-rxEN(z))>10);linesOf(6,'hedge',25,60,(x,z)=>Math.abs(x-rxEN(z))>10);
-  rnd2(20,4,(x,z)=>hayBale(x,z),okR);
-  rnd2(8,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),rockM,x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})},okR);
-  plantAll(forestList(170,1300,['oak','oak','oak','birch','spruce']).filter(t=>!(t[4]&&Math.abs(t[0]-rxEN(t[1]))<10)));
+  linesOf(10,'stone',25,70,(x,z)=>Math.abs(x-rxEN(z))>10&&!inCity(x,z,4));linesOf(4,'hedge',25,50,(x,z)=>Math.abs(x-rxEN(z))>10&&!inCity(x,z,4));
+  rnd2(12,4,(x,z)=>hayBale(x,z),(x,z)=>okR(x,z)&&!inCity(x,z,3));
+  rnd2(5,7,(x,z)=>{const w=R(3,6),d=R(3,6),m=mesh(rockGeo(),rockM,x,.7,z);m.scale.set(w*.6,2.2,d*.6);m.rotation.y=R(0,6);obs.push({x,z,hw:w*.5,hd:d*.5,e:1,h:3})},(x,z)=>okR(x,z)&&!inCity(x,z,4));
+  plantAll(forestList(100,1300,['oak','oak','oak','birch','spruce']).filter(t=>!(t[4]&&Math.abs(t[0]-rxEN(t[1]))<10)).concat(CT.trees));
   for(let i=0;i<40;i++){const x=R(-ARENA+4,ARENA-4),z=R(-ARENA+4,ARENA-4);if(!inObs(x,z,3)&&Math.abs(x-rxEN(z))>10)crater(x,z,R(1.5,3.2))}
-  fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
+  cityDone();fenceEnd();root=forestG;obs=obsF;trees=treesF;fences=fencesF;hays=haysF}
+
+/* ---------- pilsētas: ielas, ietves, namu kvartāli, laukums un tilti (visās kartēs, izņemot Meža drupas) ---------- */
+/* fasāde: viens loga posms 4 m plats un viens stāvs 3,2 m augsts */
+function facadeTex(o){return tex(256,g=>{g.fillStyle=o.wall;g.fillRect(0,0,256,256);
+  if(o.brick){for(let r=0;r<20;r++){let x=r%2?-12:0;while(x<256){const v=R(-1,1);g.fillStyle=v>0?`rgba(255,235,210,${v*.12})`:`rgba(0,0,0,${-v*.16})`;g.fillRect(x+1,r*12.8+1,22,10.8);x+=24}}g.fillStyle='rgba(30,20,15,.22)';for(let r=0;r<20;r++)g.fillRect(0,r*12.8,256,1.3)}
+  for(let i=0;i<2600;i++){g.fillStyle=Math.random()<.5?'rgba(0,0,0,.07)':'rgba(255,255,255,.06)';g.fillRect(R(0,256),R(0,256),2,2)}
+  if(o.panel){g.fillStyle='rgba(35,35,35,.5)';g.fillRect(0,0,256,3);g.fillRect(0,0,3,256)}
+  if(o.band){g.fillStyle=o.band;g.fillRect(0,236,256,20)}
+  for(let i=0;i<5;i++){const x=R(0,256),y=R(0,180),gr=g.createLinearGradient(x,y,x,y+R(40,90));gr.addColorStop(0,'rgba(45,38,30,.16)');gr.addColorStop(1,'rgba(45,38,30,0)');g.fillStyle=gr;g.fillRect(x,y,R(3,8),90)}
+  const ww=o.ww||84,wx=128-ww/2,wy=o.wy||64,wh=o.wh||118;
+  if(o.lintel){g.fillStyle=o.lintel;g.fillRect(wx-12,wy-24,ww+24,16)}
+  if(o.frame){g.fillStyle=o.frame;g.fillRect(wx-7,wy-7,ww+14,wh+14)}
+  const gr=g.createLinearGradient(0,wy,0,wy+wh);gr.addColorStop(0,o.glass2||'#56687a');gr.addColorStop(1,o.glass||'#1b2228');g.fillStyle=gr;g.fillRect(wx,wy,ww,wh);
+  if(o.frame){g.fillStyle=o.frame;g.fillRect(wx+ww/2-3,wy,6,wh);g.fillRect(wx,wy+wh*.36,ww,5)}
+  g.fillStyle='rgba(255,255,255,.13)';g.fillRect(wx+6,wy+6,ww*.28,wh*.24);
+  if(o.sill){g.fillStyle=o.sill;g.fillRect(wx-12,wy+wh+7,ww+24,10)}
+  if(o.shutter){g.fillStyle=o.shutter;g.fillRect(wx-40,wy-3,30,wh+6);g.fillRect(wx+ww+10,wy-3,30,wh+6);g.fillStyle='rgba(0,0,0,.28)';for(let k=1;k<8;k++){g.fillRect(wx-40,wy+k*wh/8,30,2);g.fillRect(wx+ww+10,wy+k*wh/8,30,2)}}
+  if(o.balcony){g.fillStyle=o.balcony;g.fillRect(wx-16,wy+wh-14,ww+32,6);for(let k=0;k<9;k++)g.fillRect(wx-14+k*(ww+28)/8,wy+wh-14,3,22);g.fillRect(wx-16,wy+wh+6,ww+32,4)}},0)}
+const pavTex=(base,draw)=>tex(256,g=>{g.fillStyle=base;g.fillRect(0,0,256,256);draw(g);for(let i=0;i<3500;i++){g.fillStyle=Math.random()<.5?'rgba(0,0,0,.09)':'rgba(255,255,255,.06)';g.fillRect(R(0,256),R(0,256),2,2)}},0);
+const asphaltT=()=>pavTex('#4c4b48',g=>{for(let i=0;i<9;i++){g.fillStyle='rgba(30,30,30,.25)';g.beginPath();g.ellipse(R(0,256),R(0,256),R(10,40),R(6,20),R(0,3),0,7);g.fill()}g.strokeStyle='rgba(20,20,20,.5)';for(let i=0;i<10;i++){g.beginPath();let x=R(0,256),y=R(0,256);g.moveTo(x,y);for(let k=0;k<7;k++){x+=R(-12,12);y+=R(-12,12);g.lineTo(x,y)}g.stroke()}});
+const cobbleT=(c)=>pavTex(c||'#6d6559',g=>{for(let r=0;r<16;r++)for(let k=0;k<16;k++){const v=R(-22,22)|0;g.fillStyle=`rgba(${v>0?255:0},${v>0?245:0},${v>0?230:0},${Math.abs(v)/150})`;g.beginPath();g.ellipse(k*16+(r%2)*8+8,r*16+8,7,6.5,0,0,7);g.fill()}g.fillStyle='rgba(0,0,0,.25)';for(let r=0;r<16;r++)g.fillRect(0,r*16,256,1.2)});
+const slabT=(c)=>pavTex(c||'#8d8b85',g=>{g.fillStyle='rgba(0,0,0,.22)';for(let k=0;k<=4;k++){g.fillRect(0,k*64,256,2);g.fillRect(k*64,0,2,256)}for(let i=0;i<8;i++){g.fillStyle='rgba(0,0,0,.07)';g.fillRect(Math.floor(R(0,4))*64,Math.floor(R(0,4))*64,64,64)}});
+const dirtRoadT=()=>pavTex('#9a7d55',g=>{for(let y=0;y<256;y+=R(6,12)){g.strokeStyle=Math.random()<.5?'rgba(80,60,35,.25)':'rgba(220,195,150,.2)';g.lineWidth=R(1,3);g.beginPath();g.moveTo(0,y);g.lineTo(256,y+R(-6,6));g.stroke()}});
+/* ģeometrijas krātuve: visi vienas kartes nami ar vienu materiālu kļūst par vienu zīmējumu */
+const GA=()=>({p:[],u:[],i:[]});
+function face(A,P,U){const b=A.p.length/3;for(const q of P)A.p.push(q[0],q[1],q[2]);for(const q of U)A.u.push(q[0],q[1]);for(let k=1;k<P.length-1;k++)A.i.push(b,b+k,b+k+1)}
+function gaMesh(A,mat,cast){if(!A.i.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(A.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(A.u,2));g.setIndex(A.i);
+  const ng=g.toNonIndexed();ng.computeVertexNormals();g.dispose();const m=new THREE.Mesh(ng,mat);m.castShadow=!!cast;m.receiveShadow=true;root.add(m);return m}
+const flatQ=(A,x0,z0,x1,z1,y,s)=>face(A,[[x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0]],[[x0/s,z1/s],[x1/s,z1/s],[x1/s,z0/s],[x0/s,z0/s]]);
+function boxQ(A,cx,y0,cz,sx,sy,sz){const x0=cx-sx/2,x1=cx+sx/2,z0=cz-sz/2,z1=cz+sz/2,y1=y0+sy,P=[[x0,z1],[x1,z1],[x1,z0],[x0,z0]];
+  for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1]);face(A,[[a[0],y0,a[1]],[b[0],y0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],[[0,0],[L/4,0],[L/4,sy/3.2],[0,sy/3.2]])}flatQ(A,x0,z0,x1,z1,y1,4)}
+/* viens nams: sienas ar logiem, jumts (plakans ar margu, divslīpju vai četrslīpju) un dūmenis */
+function bldg(Aw,Ar,x,z,w,d,h,st){const P=[[x-w/2,z+d/2],[x+w/2,z+d/2],[x+w/2,z-d/2],[x-w/2,z-d/2]],flat=st.roof==='flat',H=h+(flat?.7:0);let u0=R(0,4)|0;
+  for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1]);face(Aw,[[a[0],0,a[1]],[b[0],0,b[1]],[b[0],H,b[1]],[a[0],H,a[1]]],[[u0,0],[u0+L/4,0],[u0+L/4,H/3.2],[u0,H/3.2]]);u0+=Math.round(L/4)}
+  if(flat){flatQ(Ar,x-w/2,z-d/2,x+w/2,z+d/2,h,4);if(st.box&&Math.random()<.5)boxQ(Aw,x+R(-w/4,w/4),h,z+R(-d/4,d/4),R(2,3.5),R(1.6,2.6),R(2,3.5));return h+.7}
+  const ax=w>=d,A=(ax?w:d)/2,B=(ax?d:w)/2,rh=Math.min(B*(st.pitch||.8),st.maxRh||7),o=.4,M2=(a,y,b)=>ax?[x+a,y,z+b]:[x+b,y,z-a],A2=st.roof==='hip'?Math.max(.5,A-B*.9):A+o;
+  const Ae=A+(st.roof==='hip'?o:o);
+  face(Ar,[M2(-Ae,h-.25,B+o),M2(Ae,h-.25,B+o),M2(A2,h+rh,0),M2(-A2,h+rh,0)],[[-Ae/3,0],[Ae/3,0],[A2/3,B/2.4],[-A2/3,B/2.4]]);
+  face(Ar,[M2(Ae,h-.25,-B-o),M2(-Ae,h-.25,-B-o),M2(-A2,h+rh,0),M2(A2,h+rh,0)],[[Ae/3,0],[-Ae/3,0],[-A2/3,B/2.4],[A2/3,B/2.4]]);
+  if(st.roof==='hip'){face(Ar,[M2(Ae,h-.25,B+o),M2(Ae,h-.25,-B-o),M2(A2,h+rh,0)],[[B/3,0],[-B/3,0],[0,B/2.4]]);face(Ar,[M2(-Ae,h-.25,-B-o),M2(-Ae,h-.25,B+o),M2(-A2,h+rh,0)],[[B/3,0],[-B/3,0],[0,B/2.4]])}
+  else{face(Aw,[M2(A,h,B),M2(A,h,-B),M2(A,h+rh,0)],[[0,h/3.2],[2*B/4,h/3.2],[B/4,(h+rh)/3.2]]);face(Aw,[M2(-A,h,-B),M2(-A,h,B),M2(-A,h+rh,0)],[[0,h/3.2],[2*B/4,h/3.2],[B/4,(h+rh)/3.2]])}
+  if(st.chim){const n=1+(Math.random()<.5);for(let k=0;k<n;k++){const a=(k?-1:1)*A*R(.3,.7),p=M2(a,0,B*.35);boxQ(Aw,p[0],h+rh*.5,p[2],.9,rh*.5+1.3,.9)}}
+  return h+rh}
+/* pilsēta: c = {x0,x1,z0,z1, vx:[[x,platums]], hz:[[z,platums]], styles, streetM, walkM, skip(x,z,r), plaza:{x,z,fn}, river(x,z), bridgeM, small(x,z), smallP, treeType} */
+function buildCity(c){cityR={x0:c.x0,x1:c.x1,z0:c.z0,z1:c.z1};streets=[];const AS=GA(),AW=GA(),WA=new Map(),RA=new Map(),acc=(m,k)=>{if(!m.has(k))m.set(k,GA());return m.get(k)};const yards=[],stTrees=[];
+  for(const[x,w]of c.vx)streets.push({x,z:0,hw:w/2,hd:WALL,w,v:1});for(const[z,w]of c.hz)streets.push({x:0,z,hw:WALL,hd:w/2,w,v:0});
+  for(const s of streets)flatQ(AS,s.x-s.hw,s.z-s.hd,s.x+s.hw,s.z+s.hd,s.v?.016:.018,6);
+  /* tilti, kur iela šķērso upi */
+  if(c.river)for(const s of streets){const run=[];let a=null;const L=s.v?s.hd:s.hw;for(let t=-L;t<=L;t+=2){const x=s.v?s.x:t,z=s.v?t:s.z,wet=c.river(x,z);if(wet&&a===null)a=t;if(!wet&&a!==null){run.push([a,t]);a=null}}
+    for(const[t0,t1]of run){const m=(t0+t1)/2,len=t1-t0+8,x=s.v?s.x:m,z=s.v?m:s.z,bw=s.w-2,g=new THREE.Group();g.position.set(x,0,z);if(!s.v)g.rotation.y=Math.PI/2;root.add(g);
+      pb(g,c.bridgeM||plankM,bw,.22,len,0,.1,0);for(const sd of[-1,1]){pb(g,c.bridgeM||plankM,.4,1,len,sd*(bw/2-.2),.6,0);for(let i=-2;i<=2;i++)pb(g,trackM,.5,1.6,.5,sd*(bw/2-.8),-.6,i*len/5)}
+      (BRIDGES[c.id]||(BRIDGES[c.id]=[])).push(s.v?{x,z,hw:bw/2,hd:len/2}:{x,z,hw:len/2,hd:bw/2})}}
+  const xs=[c.x0,...c.vx.flatMap(([x,w])=>[x-w/2,x+w/2]),c.x1].sort((a,b)=>a-b),zs=[c.z0,...c.hz.flatMap(([z,w])=>[z-w/2,z+w/2]),c.z1].sort((a,b)=>a-b);
+  const blocks=[];for(let i=0;i<xs.length-1;i+=2)for(let j=0;j<zs.length-1;j+=2){const xa=xs[i],xb=xs[i+1],za=zs[j],zb=zs[j+1];if(xb-xa>18&&zb-za>18)blocks.push({xa,xb,za,zb})}
+  let plazaB=null;if(c.plaza){let bd=1e9;for(const b of blocks){const d=Math.hypot((b.xa+b.xb)/2-c.plaza.x,(b.za+b.zb)/2-c.plaza.z);if(d<bd){bd=d;plazaB=b}}}
+  let smallN=0;
+  for(const b of blocks){flatQ(AW,b.xa,b.za,b.xb,b.zb,.024,4);
+    if(b===plazaB){c.plaza.fn((b.xa+b.xb)/2,(b.za+b.zb)/2);continue}
+    const s=3,dep=R(9,12),ix0=b.xa+s,ix1=b.xb-s,iz0=b.za+s,iz1=b.zb-s;
+    const solid=(ix1-ix0)<2*dep+8||(iz1-iz0)<2*dep+8;
+    const edges=solid?[[ix0,ix1,(iz0+iz1)/2,iz1-iz0,1]]:[[ix0,ix1,iz1-dep/2,dep,1],[ix0,ix1,iz0+dep/2,dep,1],[iz0+dep,iz1-dep,ix0+dep/2,dep,0],[iz0+dep,iz1-dep,ix1-dep/2,dep,0]];
+    for(const[e0,e1,cc,dd,alongX]of edges){const L=e1-e0;if(L<5)continue;let segs=[[e0,e1]];
+      if(!solid&&L>26&&Math.random()<.85){const g0=R(e0+6,e1-14);segs=[[e0,g0],[g0+8,e1]]}
+      for(const[s0,s1]of segs){let p=s0,run=null;const close=()=>{if(run){const cx=(run.a+run.b)/2,len=run.b-run.a;obs.push(alongX?{x:cx,z:cc,hw:len/2+.2,hd:dd/2+.2,h:run.h,bld:1}:{x:cc,z:cx,hw:dd/2+.2,hd:len/2+.2,h:run.h,bld:1});run=null}};
+        while(s1-p>4){let w=Math.min(R(8,16),s1-p);if(s1-p-w<6)w=s1-p;const m=p+w/2,x=alongX?m:cc,z=alongX?cc:m;
+          if(c.skip&&c.skip(x,z,Math.max(w,dd)/2+2)){close();p+=w;continue}
+          const st=c.styles[Math.floor(Math.random()*c.styles.length)],fl=Math.floor(R(st.fl[0],st.fl[1]+1)),h=fl*3.2+(st.base||0);
+          const top=bldg(acc(WA,st.wall),acc(RA,st.roofM),x,z,alongX?w-.15:dd,alongX?dd:w-.15,h,st);
+          if(!run)run={a:p,b:p+w,h:top};else{run.b=p+w;run.h=Math.max(run.h,top)}p+=w}
+        close()}}
+    if(!solid){const cx=(b.xa+b.xb)/2,cz=(b.za+b.zb)/2;yards.push([cx,cz,(ix1-ix0)/2-dep,(iz1-iz0)/2-dep]);
+      if(c.small&&smallN<(c.smallMax||14)&&Math.random()<(c.smallP||.45)&&(ix1-ix0-2*dep)>15&&(iz1-iz0-2*dep)>15&&!(c.skip&&c.skip(cx,cz,9))){c.small(cx+R(-3,3),cz+R(-3,3));smallN++}}}
+  for(const[k,A]of WA)gaMesh(A,k,true);for(const[k,A]of RA)gaMesh(A,k,true);
+  gaMesh(AS,c.streetM,false);gaMesh(AW,c.walkM,false);
+  /* koki gar galveno ielu */
+  if(c.treeType){const bv=streets.find(s=>s.v&&s.x===0);if(bv)for(let z=c.z0+8;z<c.z1-8;z+=13){if(streets.some(s=>!s.v&&Math.abs(z-s.z)<s.hd+5))continue;for(const sd of[-1,1]){const x=sd*(bv.hw+1.6);if(c.skip&&c.skip(x,z,2))continue;stTrees.push([x,z,R(.8,1),c.treeType,true])}}}
+  return{yards,trees:stTrees}}
+const cityDone=()=>{streets=[];cityR=null};
 
 let mapId=0;
 const MAPS=[{g:forestG,o:obsF,t:treesF,f:fencesF,hy:haysF,fog:FOG,sky:skyTex,hs:0xe6edf0,hg:0x544833,hi:.4,sc:0xffdcb0,si:1.25,mini:'#3a4230'},
@@ -910,7 +1000,7 @@ const MAPS=[{g:forestG,o:obsF,t:treesF,f:fencesF,hy:haysF,fog:FOG,sky:skyTex,hs:
 function selectMap(id){const mp=MAPS[id];if(mp.build&&!mp.built){mp.build();mp.built=true}mapId=id;HF=HMAPS[id]||null;bumps=BUMPS[id];MAPS.forEach((q,i)=>q.g.visible=i===id);
   if(typeof prewarm==='function')setTimeout(prewarm,60);if(typeof warmView==='function')setTimeout(warmView,200);obs=mp.o;trees=mp.t;fences=mp.f;hays=mp.hy;root=mp.g;covers=null;scene.fog.color.setHex(mp.fog);scene.background.setHex(mp.fog);sky.material.map=mp.sky;sky.material.needsUpdate=true;
   hemi.color.setHex(mp.hs);hemi.groundColor.setHex(mp.hg);hemi.intensity=mp.hi;sun.color.setHex(mp.sc);sun.intensity=mp.si}
-const inWater=t=>(mapId===2&&Math.abs(t.z-rzPL(t.x))<7)||(mapId===5&&Math.abs(t.x-rxEN(t.z))<7);
+const inWater=t=>(mapId===2&&Math.abs(t.z-rzPL(t.x))<7&&!onBridge(t,BRIDGES[2]))||(mapId===5&&Math.abs(t.x-rxEN(t.z))<7&&!onBridge(t,BRIDGES[5]));
 /* ---------- tanks ---------- */
 function mergeGeos(gs){const pos=[],nor=[],uv=[],idx=[],col=[],hc=gs.every(g=>g.attributes.color);let off=0;
   for(const g of gs){const p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv,c=g.attributes.color;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));uv.push(u?u.getX(i):0,u?u.getY(i):0);if(hc)col.push(c.getX(i),c.getY(i),c.getZ(i))}
