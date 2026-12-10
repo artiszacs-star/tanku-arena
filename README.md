@@ -26,6 +26,8 @@ Visa spēle ir viens fails `index.html`. Grafikai tiek izmantota bibliotēka [th
 
 - **Kreisā svira** (pieskaries ekrāna kreisajā pusē un velc): braukt un griezt korpusu.
 - **Velc pa ekrāna labo pusi**: grozīt skatu un tēmēt.
+- **Automātiskā tēmēšana**: kad ienaidnieks ir tēmēkļa tuvumā, skats pats seko tam (pie tēmēkļa uzraksts AUTO), tāpēc atliek tikai šaut. To var izslēgt iestatījumos.
+- Tēmēt var arī, velkot pirkstu pa šaušanas pogu. Pagriežot tanku ar sviru, līdzi griežas arī skats.
 - **Sarkanā poga**: šaut (turi, lai izšautu visu zalvi).
 - **Mazā poga ar lodēm**: lielkalibra automāts.
 - **Apļa poga**: snaipera tēmēklis (katrs pieskāriens tuvina vairāk, pēc ×10 aizveras).
