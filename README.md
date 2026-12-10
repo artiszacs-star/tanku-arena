@@ -7,7 +7,7 @@ Visa spēle ir viens fails `index.html`. Grafikai tiek izmantota bibliotēka [th
 ## Kā spēlēt
 
 - Atver `index.html` pārlūkā (Chrome, Edge vai Firefox) vai ieslēdz GitHub Pages un spēlē pa saiti.
-- Vajag datora peli un tastatūru.
+- Datorā spēlē ar peli un tastatūru, telefonā vai planšetē ar pirkstiem (turi ierīci horizontāli).
 
 | Taustiņš | Darbība |
 |---|---|
@@ -20,6 +20,21 @@ Visa spēle ir viens fails `index.html`. Grafikai tiek izmantota bibliotēka [th
 | R | Pārlādēt abus ieročus |
 | Esc / P | Pauze |
 | M | Skaņa ieslēgta/izslēgta |
+| H | Paslēpt vai parādīt apmācības padomus |
+
+## Telefonā
+
+- **Kreisā svira** (pieskaries ekrāna kreisajā pusē un velc): braukt un griezt korpusu.
+- **Velc pa ekrāna labo pusi**: grozīt skatu un tēmēt.
+- **Sarkanā poga**: šaut (turi, lai izšautu visu zalvi).
+- **Mazā poga ar lodēm**: lielkalibra automāts.
+- **Apļa poga**: snaipera tēmēklis (katrs pieskāriens tuvina vairāk, pēc ×10 aizveras).
+- **Bulta**: pārlādēt. **Karogs**: pavēles komandai. **Augšā labajā stūrī**: pauze.
+- Telefonā grafika sākumā ir „Zema”, lai spēle neraustītos.
+
+## Pirmā kauja
+
+Jauns spēlētājs, nospiežot **Kaujā!**, uzreiz nonāk vieglajā 1. istabā (6 ienaidnieki). Kreisajā augšējā stūrī ir apmācība: braukt, tēmēt, šaut, tuvināt tēmēkli un iznīcināt pirmo tanku. Katrs solis atzīmējas, kad to izdara. Kaujas sākumā lielā uzrakstā parādās mērķis.
 
 ## Ko spēlē var darīt
 
@@ -29,7 +44,7 @@ Visa spēle ir viens fails `index.html`. Grafikai tiek izmantota bibliotēka [th
 - **Šaušana:** trīsdimensiju, ar rikošetiem. Šaut var zem vagoniem un caur spraugām. Sarkanā kontūra ap ienaidnieku nozīmē, ka šāviens trāpīs.
 - **Vide, ko var sagraut:** koki, žogi un siena zārdi. Sašautus tankus var pastumt.
 - **Ienaidnieku uzvedība:** viņi virzās uz tavu bāzi no aizsega uz aizsegu, ziņo cits citam, kur tevi redzējuši, un tevi ielenc.
-- **Skaņas:** dators tās izveido pats. Izvēlnē var ielādēt arī savus skaņu ierakstus.
+- **Skaņas:** dators tās izveido pats.
 - **Rezultāti:** kaujas beigās tabula rāda, cik tankus iznīcināji tu un cik Stefan.
 
 ## GitHub Pages
