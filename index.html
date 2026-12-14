@@ -1111,7 +1111,26 @@ const MAPS=[{g:forestG,o:obsF,t:treesF,f:fencesF,hy:haysF,fog:FOG,sky:skyTex,hs:
   {g:franceG,o:obsFR,t:treesFR,f:fencesFR,hy:haysFR,build:buildFrance,fog:0xc4d0d6,sky:skyTexFR,hs:0xeef4fa,hg:0x50602f,hi:.45,sc:0xfff0d4,si:1.35,mini:'#4d6233'},
   {g:englandG,o:obsEN,t:treesEN,f:fencesEN,hy:haysEN,build:buildEngland,fog:0xa9b0ae,sky:skyTexEN,hs:0xdde2e4,hg:0x48563a,hi:.58,sc:0xf0ece0,si:.85,mini:'#46583a'},
   {g:alpsG,o:obsAL,t:treesAL,f:fencesAL,hy:haysAL,build:buildAlps,fog:0xc6d3de,sky:skyTexAL,hs:0xeef4ff,hg:0x4e5a3c,hi:.46,sc:0xfff6e6,si:1.15,mini:'#4d6638'}];
-function selectMap(id){const mp=MAPS[id];if(mp.build&&!mp.built){mp.build();mp.built=true}mapId=id;HF=HMAPS[id]||null;bumps=BUMPS[id];MAPS.forEach((q,i)=>q.g.visible=i===id);
+/* ātrdarbība: tūkstošiem sīku nekustīgu detaļu (mūru akmeņi, drupas, krāteri, akmeņi) apvieno lielākos gabalos pa kartes rūtīm.
+   Tā datoram jāzīmē daži desmiti gabalu, nevis ~800, un spēle neraustās. Kustīgās lietas (mājas, kas sabrūk, siena zārdi, karogi, žogi, koki) paliek atsevišķi. */
+function mergeStatic(root,keep){const skip=new Set();for(const h of keep||[])for(const m of h.ms||[])skip.add(m);for(const f of flags)skip.add(f.fg);
+  const groups=new Map();
+  for(const m of root.children){if(!m.isMesh||m.isInstancedMesh||!m.visible||m.children.length||skip.has(m)||skip.has(m.geometry)||Array.isArray(m.material)||!m.geometry||!m.geometry.attributes.position)continue;
+    m.updateMatrix();if(m.matrix.determinant()<=0)continue;const g=m.geometry,att=Object.keys(g.attributes).sort();
+    const key=m.material.uuid+'|'+att.map(a=>a+g.attributes[a].itemSize).join(',')+'|'+(+m.castShadow)+(+m.receiveShadow)+'|'+Math.floor((m.position.x+700)/125)+','+Math.floor((m.position.z+700)/125)+'|'+m.renderOrder;
+    let L=groups.get(key);if(!L)groups.set(key,L=[]);L.push(m)}
+  const v=new THREE.Vector3(),nm=new THREE.Matrix3(),GET=['getX','getY','getZ','getW'];
+  for(const ms of groups.values()){if(ms.length<3)continue;const names=Object.keys(ms[0].geometry.attributes);let nv=0;
+    for(const m of ms)nv+=m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count;
+    const out={};for(const n of names)out[n]=new Float32Array(nv*ms[0].geometry.attributes[n].itemSize);let o=0;
+    for(const m of ms){const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,c=g.attributes.position.count;nm.getNormalMatrix(m.matrix);
+      for(const n of names){const a=g.attributes[n],sz=a.itemSize,d=out[n];
+        if(n==='position'||n==='normal'){for(let i=0;i<c;i++){v.fromBufferAttribute(a,i);if(n==='position')v.applyMatrix4(m.matrix);else v.applyMatrix3(nm).normalize();d[(o+i)*3]=v.x;d[(o+i)*3+1]=v.y;d[(o+i)*3+2]=v.z}}
+        else for(let i=0;i<c;i++)for(let k=0;k<sz;k++)d[(o+i)*sz+k]=a[GET[k]](i)}
+      if(g!==m.geometry)g.dispose();o+=c}
+    const G=new THREE.BufferGeometry();for(const n of names)G.setAttribute(n,new THREE.BufferAttribute(out[n],ms[0].geometry.attributes[n].itemSize));G.computeBoundingSphere();
+    const M=new THREE.Mesh(G,ms[0].material);M.castShadow=ms[0].castShadow;M.receiveShadow=ms[0].receiveShadow;M.renderOrder=ms[0].renderOrder;M.matrixAutoUpdate=false;root.add(M);for(const m of ms)root.remove(m)}}
+function selectMap(id){const mp=MAPS[id];if(mp.build&&!mp.built){mp.build();mp.built=true}if(!mp.merged){mp.merged=true;try{mergeStatic(mp.g,mp.hy)}catch(e){console.warn('merge',e)}}mapId=id;HF=HMAPS[id]||null;bumps=BUMPS[id];MAPS.forEach((q,i)=>q.g.visible=i===id);
   if(typeof prewarm==='function')setTimeout(prewarm,60);if(typeof warmView==='function')setTimeout(warmView,200);obs=mp.o;trees=mp.t;fences=mp.f;hays=mp.hy;root=mp.g;covers=null;scene.fog.color.setHex(mp.fog);scene.background.setHex(mp.fog);sky.material.map=mp.sky;sky.material.needsUpdate=true;
   hemi.color.setHex(mp.hs);hemi.groundColor.setHex(mp.hg);hemi.intensity=mp.hi;sun.color.setHex(mp.sc);sun.intensity=mp.si}
 const inWater=t=>(mapId===2&&Math.abs(t.z-rzPL(t.x))<7&&!onBridge(t,BRIDGES[2]))||(mapId===5&&Math.abs(t.x-rxEN(t.z))<7&&!onBridge(t,BRIDGES[5]));
@@ -1943,7 +1962,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,Math.max(.0
   /* tālos tankus zīmē bez sīkdetaļām (ložmetējs, rumbas, numuri, sīkas metāla daļas) – tās tik un tā nav redzamas */
   {const k=camera.fov/55,cx=camera.position.x,cz=camera.position.z;for(const t of tanks()){const far=Math.hypot(t.x-cx,t.z-cz)*k>70;if(far!==t.m.far){t.m.far=far;for(const o of t.m.fine)o.visible=!far}}}
   autoQ(dt);renderer.render(scene,camera)}
-applyQuality(quality);reset();requestAnimationFrame(loop);
+applyQuality(quality);{const mp=MAPS[mapId];if(!mp.merged){mp.merged=true;try{mergeStatic(mp.g,mp.hy)}catch(e){console.warn('merge',e)}}}reset();requestAnimationFrame(loop);
 function closeOrders(){ordersOpen=false;$('orders').classList.add('hide')}
 function toggleOrders(){if(ordersOpen){closeOrders();return}if(!allies.length){toast(_t('Komandā nav neviena biedra. Izvēlnē izvēlies Stefanu, Rodrigo vai Ivanu.'));return}if(!allies.some(a=>a.alive)){toast(_t('Visa komanda ir iznīcināta'));return}
   ordersOpen=true;for(const d of document.querySelectorAll('.ord'))d.classList.toggle('on',d.dataset.o===allyOrder);$('orders').classList.remove('hide');clearTimeout(toggleOrders.t);toggleOrders.t=setTimeout(closeOrders,6000)}
